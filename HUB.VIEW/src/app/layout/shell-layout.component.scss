@@ -41,16 +41,18 @@
 }
 
 /* ── Notification pause presets / resume ───────────────────────────────────── */
-.mute-presets { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-.mute-preset {
-  padding: 5px 10px; font-size: 0.8rem;
-  color: var(--text-primary); background: var(--bg-surface-2);
-  border: 1px solid var(--border); border-radius: 999px; cursor: pointer;
+
+/* "More settings" — opens the dialog holding everything beyond presence + sign-out. */
+.settings-more-btn {
+  width: 100%;
+  display: flex; align-items: center; gap: 9px;
+  padding: 9px 10px;
+  font-size: 0.84rem; font-family: inherit; text-align: left;
+  color: var(--text-primary); background: transparent;
+  border: 1px solid var(--border); border-radius: 9px;
+  cursor: pointer; transition: border-color .12s, background .12s;
+
+  &:hover { background: var(--bg-hover); border-color: var(--border-strong); }
+  span { flex: 1; min-width: 0; }
 }
-.mute-preset:hover { border-color: var(--accent-text); color: var(--accent-text); }
-.settings-resume {
-  margin-top: 8px; padding: 6px 12px; font-size: 0.82rem;
-  color: var(--accent-contrast); background: var(--accent);
-  border: none; border-radius: 6px; cursor: pointer;
-}
-.settings-resume:hover { background: var(--accent-hover); }
+.settings-more-caret { color: var(--text-muted); flex-shrink: 0; }

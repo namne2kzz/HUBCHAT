@@ -1,0 +1,71 @@
+:host { display: contents; }
+
+.sd-backdrop {
+  position: fixed; inset: 0;
+  background: var(--bg-overlay);
+  z-index: 70;
+}
+
+/* Same shell as every other dialog: --bg-sidebar, --border-strong, --radius, --shadow-lg. */
+.sd-dialog {
+  position: fixed; top: 50%; left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 71;
+  width: min(92vw, 520px);
+  max-height: 86vh;
+  display: flex; flex-direction: column;
+  background: var(--bg-sidebar);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+}
+
+.sd-head { flex-shrink: 0; }
+.sd-title { font-weight: 700; color: var(--text-primary); }
+.sd-close {
+  display: flex; align-items: center; justify-content: center;
+  min-width: 24px; min-height: 24px; border: none; border-radius: 7px;
+  background: transparent; color: var(--text-muted); cursor: pointer;
+  &:hover { background: var(--bg-hover); color: var(--text-primary); }
+}
+
+.sd-body {
+  flex: 1; min-height: 0;
+  overflow-y: auto;
+  padding: 4px 16px 16px;
+}
+
+/* Group heading, not a boxed section: groups are separated by space and a hairline,
+   so the dialog does not become a stack of grey rectangles. */
+.sd-group-label {
+  margin: 14px 2px 2px;
+  font-size: 0.68rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase;
+  color: var(--text-muted);
+}
+.sd-group-label:first-child { margin-top: 8px; }
+
+.sd-row-group {
+  padding: 10px 2px;
+  border-bottom: 1px solid var(--border);
+}
+.sd-row-group:last-child { border-bottom: none; }
+
+/* Sun / moon theme picker — a segmented pair, not a switch: both options are visible so
+   the active one needs no label to explain it. */
+.theme-toggle {
+  display: inline-flex; gap: 2px;
+  padding: 2px;
+  background: var(--bg-hover);
+  border-radius: 999px;
+}
+.theme-opt {
+  display: flex; align-items: center; justify-content: center;
+  min-width: 30px; min-height: 26px;
+  border: none; border-radius: 999px;
+  background: transparent; color: var(--text-muted);
+  cursor: pointer; transition: background .12s, color .12s;
+
+  &:hover { color: var(--text-primary); }
+  &.is-selected { background: var(--accent); color: var(--accent-contrast); }
+}

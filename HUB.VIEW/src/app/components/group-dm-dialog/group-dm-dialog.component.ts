@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, HostListener, input, output, signal } from '@angular/core';
 import { DirectoryUser } from '../../models/directory.model';
 
 /**
@@ -63,4 +63,11 @@ export class GroupDmDialogComponent {
     if (!this.canCreate()) return;
     this.create.emit(this.selected().map(m => m.id));
   }
+
+  /** Escape closes the dialog, matching ConfirmDialogComponent. */
+  @HostListener('document:keydown.escape')
+  protected onEscape(): void {
+    this.close.emit();
+  }
+
 }

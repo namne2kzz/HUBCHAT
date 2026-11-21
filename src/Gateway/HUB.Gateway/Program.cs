@@ -38,6 +38,12 @@ builder.Services.AddReverseProxy()
 
 var app = builder.Build();
 
+// Security headers first so they cover every proxied response, including errors. HSTS only on a
+// real HTTPS origin, so it is skipped in Development.
+if (!app.Environment.IsDevelopment())
+    app.UseHsts();
+app.UseHubSecurityHeaders();
+
 app.MapHubHealthChecks();
 app.UseHubAuth();
 app.UseRateLimiter();

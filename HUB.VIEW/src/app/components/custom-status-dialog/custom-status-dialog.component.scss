@@ -9,17 +9,45 @@
   position: fixed; top: 50%; left: 50%;
   transform: translate(-50%, -50%);
   z-index: 71;
-  width: min(92vw, 420px);
+  width: min(92vw, 680px);
   max-height: 88vh; overflow-y: auto;
   display: flex; flex-direction: column; gap: 12px;
-  padding: 16px;
+  padding: 0 16px 16px;
+  /* --bg-surface like .dialog-panel, not --bg-sidebar: the sidebar token is the darkest
+     colour in the theme, so these dialogs read as a black slab against the app behind
+     them while the create-channel dialog sat one step lighter. Same surface, same
+     border and radius, so every dialog is one material. */
   background: var(--bg-sidebar);
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  box-shadow: 0 20px 60px var(--bg-overlay);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-lg);
 }
 
-.cs-head { display: flex; align-items: center; justify-content: space-between; }
+/* Two columns so the dialog fits without scrolling: composer + palette + clear-after on
+   the left, the suggestion list on the right. Stacks back to one column when too narrow.
+   align-items: stretch so the two columns end level -- with `start` the short left column
+   left a ragged hole under it. */
+.cs-cols { display: grid; grid-template-columns: 1fr 0.9fr; gap: 12px; align-items: stretch; }
+.cs-col  { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+/* No boxes. The two columns sit directly on the dialog and are separated by a single
+   hairline, so the eye groups them by position and spacing instead of by slabs of colour
+   -- boxing each one turned the dialog into a stack of grey rectangles. */
+.cs-col--main { justify-content: flex-start; padding-right: 20px; }
+.cs-col--aside { padding-left: 20px; border-left: 1px solid var(--border); }
+/* The right column is a recessed panel, not more of the same flat background: two columns
+   sitting on one surface read as a single undivided slab with things floating in it.
+   A 5% wash of the brand orange rather than a grey step: the grey tokens here are either
+   identical to --bg-surface (dark mode defines --bg-surface-2 as the same gray-900) or
+   near-black (--bg-sunken is gray-1000), so one gave no step and the other a dead slab.
+   Tinting the recess keeps it in the dialog's own colour and works in both themes. */
+
+@media (max-width: 560px) { .cs-cols { grid-template-columns: 1fr; } }
+
+.cs-head {
+  display: flex; align-items: center; justify-content: space-between;
+  margin: 0 -16px 0; padding: 12px 16px;
+  /* rule drawn by the shared .is-dialog-header gradient */
+}
 .cs-title { font-weight: 700; color: var(--text-primary); }
 .cs-close {
   display: flex; align-items: center; justify-content: center;
@@ -31,7 +59,7 @@
 .cs-row {
   display: flex; align-items: center; gap: 8px;
   border: 1px solid var(--border-strong); border-radius: 10px;
-  padding: 4px 6px; background: var(--bg-surface);
+  padding: 4px 6px; background: var(--bg-sidebar);
   &:focus-within { border-color: var(--accent-text); }
 }
 .cs-emoji {
@@ -45,9 +73,11 @@
 }
 
 .cs-palette { display: flex; flex-wrap: wrap; gap: 4px; }
+/* Palette buttons sit on the dialog surface, so transparent is the right default:
+   painting each one --bg-surface drew 12 pale tiles over the recess. */
 .cs-palette-btn {
   width: 34px; height: 34px; border-radius: 8px; font-size: 1.05rem;
-  border: 1px solid transparent; background: var(--bg-surface); cursor: pointer;
+  border: 1px solid transparent; background: transparent; cursor: pointer;
   &:hover { background: var(--bg-hover); }
   &.is-selected { border-color: var(--accent-text); background: var(--accent-soft); }
 }
@@ -68,15 +98,25 @@
 .cs-preset-text { font-size: 0.86rem; }
 
 .cs-clear { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+/* No margin-top:auto here: pushing this to the bottom to make the columns end level just
+   moved the empty space above it instead of removing it. The aside's own border is what
+   gives the row its edge, so the left column simply ends where its content does. */
+.cs-clear--end { padding-top: 2px; }
 .cs-select {
-  flex: 1; max-width: 190px;
+  flex: 1; min-width: 0;
   border: 1px solid var(--border-strong); border-radius: 8px;
-  padding: 7px 10px; background: var(--bg-surface);
+  padding: 7px 10px; background: var(--bg-sidebar);
   color: var(--text-primary); font-size: 0.85rem; outline: none;
   &:focus { border-color: var(--accent-text); }
 }
 
-.cs-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 2px; }
+/* A rule and negative side margins so the footer spans the dialog's full width and reads
+   as a separate bar; it was floating directly under the content with nothing between. */
+.cs-foot {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  margin: 0 -16px -16px; padding: 12px 16px;
+  border-top: 1px solid var(--border);
+}
 .cs-ghost {
   border: 1px solid var(--border); border-radius: 8px; padding: 8px 14px;
   background: transparent; color: var(--text-secondary); font-size: 0.85rem; cursor: pointer;

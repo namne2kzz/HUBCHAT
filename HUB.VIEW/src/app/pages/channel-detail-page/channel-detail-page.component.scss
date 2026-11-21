@@ -85,12 +85,38 @@
   background: var(--bg-sidebar);
 }
 
-/* Topbar actions group */
+/* Topbar actions group.
+   flex-shrink: 0 so the buttons keep their place and the channel name gives way instead:
+   without it the title pushed Files & media / Search / Channel details clean off the
+   right edge below ~600px wide, with no horizontal scroll to reach them. */
 .topbar-actions {
   margin-left: auto;
   display: flex;
   align-items: center;
   gap: 6px;
+  flex-shrink: 0;
+}
+/* Buttons keep their size inside the scrolling group; the group shrinks, not its children. */
+.topbar-actions > * { flex-shrink: 0; }
+
+/* Narrow screens: five action buttons need 189px but the topbar has ~166px at 390px wide,
+   and no padding/gap trimming closes that -- both were measured. So the group scrolls:
+   every button stays reachable by swiping the row instead of three sitting off-screen
+   with no scrollbar anywhere. These rules must live here, not in styles.css, because
+   component styles load last and would otherwise override a global media query. */
+@media (max-width: 640px) {
+  :host ::ng-deep .topbar { padding: 0 0.5rem; gap: 0.4rem; min-width: 0; overflow: hidden; }
+  .topbar-actions {
+    gap: 2px;
+    /* flex-basis gives the group most of the row before the title takes any: left to
+       shrink freely it collapsed to 49px, showing one button out of five. */
+    min-width: 0;
+    flex: 1 1 60%;
+    justify-content: flex-end;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .topbar-actions::-webkit-scrollbar { display: none; }
 }
 
 /* In-channel search bar (shown below topbar) */

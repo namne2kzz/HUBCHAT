@@ -16,10 +16,14 @@
   max-height: 82vh;
   display: flex;
   flex-direction: column;
+  /* --bg-surface like .dialog-panel, not --bg-sidebar: the sidebar token is the darkest
+     colour in the theme, so these dialogs read as a black slab against the app behind
+     them while the create-channel dialog sat one step lighter. Same surface, same
+     border and radius, so every dialog is one material. */
   background: var(--bg-sidebar);
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  box-shadow: 0 20px 60px var(--bg-overlay);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-lg);
   overflow: hidden;
 }
 
@@ -28,7 +32,7 @@
   align-items: center;
   gap: 10px;
   padding: 14px 16px;
-  border-bottom: 1px solid var(--border);
+  /* rule drawn by the shared .is-dialog-header gradient */
 }
 .info-title {
   flex: 1;
@@ -36,6 +40,9 @@
   display: flex;
   align-items: center;
   gap: 6px;
+  /* 0.95rem: the default inherited size made a long channel name (a raw DM id is 40+
+     chars) the loudest thing in the dialog, above its own content. */
+  font-size: 0.95rem;
   font-weight: 700;
   color: var(--text-primary);
 }
@@ -80,14 +87,17 @@
   display: flex;
   flex-direction: column;
 }
-.info-members { flex: 1; min-height: 320px; display: flex; }
+/* 220px, not 320: the reserved height left a large empty gap under short member lists
+   while the modal's own max-height still caps a long one. */
+.info-members { flex: 1; min-height: 220px; display: flex; }
 
+/* Rows, not cards: each fact was boxed in its own bordered rectangle, so the panel read
+   as a pile of grey blocks. A hairline between rows separates them just as clearly. */
 .info-card {
-  padding: 12px 14px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  margin-bottom: 10px;
+  padding: 12px 2px;
+  border-bottom: 1px solid var(--border);
 }
+.info-card:last-of-type { border-bottom: none; }
 .info-card-head { display: flex; align-items: center; justify-content: space-between; }
 .info-label { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); }
 .info-edit { border: none; background: transparent; color: var(--accent-text); font-size: 0.78rem; cursor: pointer; }
@@ -95,7 +105,7 @@
 .info-muted { color: var(--text-muted); }
 .info-input {
   margin-top: 6px; width: 100%;
-  background: var(--bg-surface);
+  background: var(--bg-sidebar);
   border: 1px solid var(--border);
   border-radius: 8px; padding: 7px 10px;
   color: var(--text-primary); font-size: 0.85rem; outline: none;
@@ -127,10 +137,11 @@
   transition: background .12s;
   &:hover { background: var(--accent-hover); }
 }
+/* Plain text, no dashed box: it is a sentence explaining why Leave is absent, not a
+   control, and the box made it look like one more grey block. */
 .info-owner-note {
-  margin-top: 2px; padding: 10px 12px;
+  margin: 4px 2px 8px;
   text-align: center; font-size: 0.76rem; color: var(--text-muted);
-  border: 1px dashed var(--border-strong); border-radius: 10px;
 }
 
 /* ── Settings tab: visibility picker ─────────────────────────────────────── */
@@ -138,26 +149,33 @@
   font-size: 0.68rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase;
   color: var(--text-muted); margin: 4px 2px 8px;
 }
-.vis-options { display: flex; flex-direction: column; gap: 8px; }
+/* Same shape as .type-btn in styles.css, which the create-channel dialog uses for this
+   exact Public/Private choice: two columns, same padding, radius and selected state. The
+   two dialogs were drawing one decision in two different styles. */
+.vis-options { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; }
 .vis-option {
-  display: flex; align-items: center; gap: 11px;
-  padding: 11px 13px; border-radius: 11px; cursor: pointer; text-align: left;
-  background: var(--bg-surface); border: 1px solid var(--border-strong);
+  display: flex; align-items: flex-start; gap: 0.6rem;
+  padding: 0.5rem 0.65rem; border-radius: var(--radius-sm); cursor: pointer; text-align: left;
+  background: var(--bg-sidebar); border: 1px solid var(--border);
   color: var(--text-secondary); transition: border-color .12s, background .12s;
 
-  &:hover:not(:disabled) { background: var(--bg-hover); }
+  &:hover:not(:disabled) { border-color: var(--border-strong); }
   &.is-selected { border-color: var(--accent-text); background: var(--accent-soft); }
   &:disabled { opacity: 0.55; cursor: default; }
 }
+/* Plain glyph like .type-icon, not a 30px tile: the tile was the loudest thing in the row
+   and had no counterpart in the create-channel dialog. */
 .vis-icon {
-  width: 30px; height: 30px; flex-shrink: 0; border-radius: 8px;
+  flex-shrink: 0; font-size: 1.1rem; line-height: 1; margin-top: 1px;
   display: flex; align-items: center; justify-content: center;
-  background: var(--bg-hover); color: var(--text-secondary); font-weight: 700; font-size: 0.95rem;
+  color: var(--text-secondary); font-weight: 700;
 }
 .vis-text { display: flex; flex-direction: column; min-width: 0; flex: 1; }
-.vis-title { font-size: 0.86rem; font-weight: 600; color: var(--text-primary); }
+.vis-title { font-size: 0.82rem; font-weight: 600; color: var(--text-primary); }
 .vis-sub   { font-size: 0.72rem; color: var(--text-muted); margin-top: 1px; }
-.vis-check { color: var(--accent-text); flex-shrink: 0; }
+/* Hidden: the selected option already shows through its accent border and background,
+   and the create-channel dialog has no tick. Kept in the DOM for screen readers. */
+.vis-check { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
 .info-archive {
   margin-top: 8px; padding: 10px; width: 100%;

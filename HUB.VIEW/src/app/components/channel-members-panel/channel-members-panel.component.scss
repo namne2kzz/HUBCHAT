@@ -129,7 +129,10 @@
 .add-member-footer {
   flex-shrink: 0;
   border-top: 1px solid var(--border);
-  background: var(--bg-sidebar);
+  /* transparent: the dialog shell already paints the background. Any colour of its own
+     reads as a slab across the bottom -- black when it used --bg-sidebar, grey when it
+     used --bg-surface. */
+  background: transparent;
 }
 
 .add-member-toggle {
@@ -165,7 +168,7 @@
   gap: 7px;
   padding: 8px 12px;
   border-bottom: 1px solid var(--border);
-  background: var(--bg-surface);
+  background: var(--bg-sidebar);
   flex-shrink: 0;
 }
 

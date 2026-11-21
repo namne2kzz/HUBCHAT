@@ -299,11 +299,11 @@ describe('MessageListComponent', () => {
       expect(toggles).toEqual([{ messageId: 'm-bob-0', emoji: '👍' }]);
     });
 
-    it('the picker offers quick emoji and emits the one picked', () => {
+    it('the React submenu offers quick emoji and emits the one picked', () => {
       fixture.componentRef.setInput('canReact', true);
       rowsFor([msg(BOB, 0)]);
 
-      (fixture.nativeElement.querySelector('[aria-label="Add reaction"]') as HTMLButtonElement).click();
+      (fixture.nativeElement.querySelector('[aria-label="More actions"]') as HTMLButtonElement).click();
       fixture.detectChanges();
       const picks = fixture.nativeElement.querySelectorAll('.reaction-pick') as NodeListOf<HTMLButtonElement>;
       expect(picks.length).toBeGreaterThan(0);
@@ -312,6 +312,7 @@ describe('MessageListComponent', () => {
       fixture.detectChanges();
 
       expect(toggles).toEqual([{ messageId: 'm-bob-0', emoji: '👍' }]);
+      // Picking an emoji closes the whole menu, submenu included.
       expect(fixture.nativeElement.querySelector('.reaction-picker')).toBeNull();
     });
 
@@ -439,7 +440,6 @@ describe('MessageListComponent', () => {
   describe('toolbar popovers (picker + … menu)', () => {
     const fresh = (over = {}) => ({ ...msg(ME, 0, over), createdAt: new Date().toISOString() });
     const moreBtn = () => fixture.nativeElement.querySelector('[aria-label="More actions"]') as HTMLButtonElement;
-    const addBtn = () => fixture.nativeElement.querySelector('[aria-label="Add reaction"]') as HTMLButtonElement;
     const menu = () => fixture.nativeElement.querySelector('.msg-menu');
     const picker = () => fixture.nativeElement.querySelector('.reaction-picker');
 
@@ -455,15 +455,20 @@ describe('MessageListComponent', () => {
       expect(menu()).not.toBeNull();
     });
 
-    it('opening the … menu closes the reaction picker', () => {
-      addBtn().click();
+    it('the reaction row lives inside the … menu, not in the toolbar', () => {
+      // Closed menu: no emoji anywhere -- this is what stops every message hover from
+      // flashing a row of emoji at the reader.
+      expect(picker()).toBeNull();
+
+      moreBtn().click();
       fixture.detectChanges();
+      expect(menu()).not.toBeNull();
       expect(picker()).not.toBeNull();
+      expect(menu().contains(picker())).toBeTrue();
 
       moreBtn().click();
       fixture.detectChanges();
       expect(picker()).toBeNull();
-      expect(menu()).not.toBeNull();
     });
 
     it('a click outside the toolbar closes an open menu', () => {
@@ -528,7 +533,8 @@ describe('MessageListComponent', () => {
       fixture.componentRef.setInput('messages', [fresh()]);
       fixture.detectChanges();
       openMenu();
-      expect(menuItems().map(i => i.textContent?.trim())).toEqual(['Reply', 'Forward', 'Pin']);
+      // React is last: its emoji row is a submenu that only opens on hover.
+      expect(menuItems().map(i => i.textContent?.trim())).toEqual(['Reply', 'Forward', 'Pin', 'React']);
     });
 
     it('emits replyToMessage when Reply is picked', () => {

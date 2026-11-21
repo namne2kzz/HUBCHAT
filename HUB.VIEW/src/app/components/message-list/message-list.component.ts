@@ -165,37 +165,27 @@ export class MessageListComponent {
 
   /** Emoji offered in the quick picker. */
   protected readonly quickEmojis = ['👍', '❤️', '😂', '🎉', '😮', '😢', '👀', '✅'] as const;
-  /** Message id whose emoji picker is open; null when closed. */
-  protected readonly pickerFor = signal<string | null>(null);
-
   /**
-   * Toggles the viewer's reaction and closes the picker.
+   * Toggles the viewer's reaction and closes the menu it was picked from.
    * @param messageId Message reacted to.
    * @param emoji Emoji clicked.
    */
   protected toggle(messageId: string, emoji: string): void {
     if (!this.canReact()) return;
     this.toggleReaction.emit({ messageId, emoji });
-    this.pickerFor.set(null);
-  }
-
-  /** Opens or closes the emoji picker for a message (closes the … menu if it was open). @param messageId Message id. */
-  protected togglePicker(messageId: string): void {
     this.menuFor.set(null);
-    this.pickerFor.update(id => (id === messageId ? null : messageId));
   }
 
   /** Message id whose "more actions" (…) menu is open; null when closed. */
   protected readonly menuFor = signal<string | null>(null);
 
-  /** Opens/closes the … menu for a message (closes the picker if it was open). @param messageId Message id. */
+  /** Opens/closes the … menu for a message. @param messageId Message id. */
   protected toggleMenu(messageId: string): void {
-    this.pickerFor.set(null);
     this.menuFor.update(id => (id === messageId ? null : messageId));
   }
 
   /**
-   * Closes any open reaction picker / … menu when the user clicks outside the message toolbar.
+   * Closes the open … menu when the user clicks outside the message toolbar.
    * Click-outside (not mouseleave) is deliberate: the menu sits a few px below the floating toolbar,
    * and closing on mouseleave made the gap between them impossible to cross — the menu vanished before
    * the cursor reached it.
@@ -203,10 +193,9 @@ export class MessageListComponent {
    */
   @HostListener('document:click', ['$event.target'])
   protected onDocumentClick(target: EventTarget | null): void {
-    if (this.pickerFor() === null && this.menuFor() === null) return;
+    if (this.menuFor() === null) return;
     const el = target as HTMLElement | null;
     if (el?.closest('.msg-toolbar')) return; // click inside the toolbar/menu — leave it open
-    this.pickerFor.set(null);
     this.menuFor.set(null);
   }
 

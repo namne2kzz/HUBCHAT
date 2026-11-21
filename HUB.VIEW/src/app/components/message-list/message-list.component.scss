@@ -43,8 +43,8 @@
   // NOTE: no overflow clipping here — the floating react/more toolbar sits above the bubble and
   // must not be cut off. Horizontal overflow is contained on the scroll host instead.
 }
-.bubble-row-first    { padding-top: 10px; }
-.bubble-row-continued { padding-top: 1px; }
+.bubble-row-first    { padding-top: 6px; }
+.bubble-row-continued { padding-top: 0; }
 
 /* Others → left */
 .bubble-row-them { flex-direction: row; }
@@ -80,12 +80,15 @@
 .bub-content-me   { align-items: flex-end; }
 
 /* Author + timestamp row */
+/* A one-line message measured 71px tall with 21px of text in it; the rest was this
+   header's own line plus padding above and below the bubble. Tightened, not removed. */
 .bub-header {
   display: flex;
   align-items: baseline;
   gap: 6px;
-  margin-bottom: 3px;
+  margin-bottom: 1px;
   padding: 0 4px;
+  line-height: 1.25;
 }
 .bub-header-me { flex-direction: row-reverse; }
 .bub-author    { font-size: 0.78rem; font-weight: 600; color: var(--text-primary); }
@@ -96,9 +99,9 @@
 /* ── The bubble itself ────────────────────────────────────────────────── */
 .bubble {
   display: inline-block;
-  padding: 8px 12px;
+  padding: 5px 11px;
   font-size: 0.875rem;
-  line-height: 1.5;
+  line-height: 1.45;
   word-break: break-word;
   max-width: 100%;
   /* Allow the bubble to shrink below its content's intrinsic width. A code block uses
@@ -210,6 +213,9 @@
   justify-content: center;
   width: 34px;
   height: 34px;
+  // flex-shrink: 0 -- the list is a flex column, so this sticky button was being squashed
+  // to half its declared height (measured 34x17) and fell under the 24px tap minimum.
+  flex-shrink: 0;
   border-radius: 999px;
   border: 1px solid var(--border);
   background: var(--bg-surface);
@@ -253,6 +259,7 @@
   cursor: pointer;
   font: inherit;
   line-height: 1.4;
+  min-height: 24px;
   transition: background 0.12s, border-color 0.12s;
 }
 .reaction-chip:hover:not(:disabled) { border-color: var(--accent-text); }
@@ -320,8 +327,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 24px;
-  height: 22px;
+  min-width: 24px;
+  min-height: 24px;
   padding: 0;
   font-size: 0.8rem;
   line-height: 1;
@@ -337,14 +344,22 @@
 
 .tb-pop-wrap { position: relative; display: inline-flex; }
 
-/* ── Emoji quick-picker popover ────────────────────────────────────────────── */
+/* ── Reaction submenu ──────────────────────────────────────────────────────
+   The emoji row hangs off the "React" item and only appears when that item is
+   hovered or focused. Previously three emoji buttons sat in the toolbar and
+   flashed up on every message hover, which is the noise this removes. */
+.msg-menu-react { position: relative; }
+.msg-menu-item-react { width: 100%; }
+.msg-menu-caret { margin-left: auto; opacity: 0.6; }
+/* Own (right-hand) messages open their submenu leftward and received ones rightward,
+   mirroring .msg-menu, so it never runs off the side of the scroll host. */
 .reaction-picker {
   position: absolute;
-  bottom: calc(100% + 6px);
-  left: 0;
+  top: -3px;
+  left: calc(100% + 4px);
   right: auto;
-  z-index: 16;
-  display: flex;
+  z-index: 18;
+  display: none;
   gap: 2px;
   padding: 4px;
   background: var(--bg-surface);
@@ -352,7 +367,10 @@
   border-radius: 999px;
   box-shadow: 0 6px 18px rgb(0 0 0 / 0.18);
 }
-.bubble-wrap-me .reaction-picker { left: auto; right: 0; }
+.bubble-wrap-me .reaction-picker { left: auto; right: calc(100% + 4px); }
+.msg-menu-react:hover .reaction-picker,
+.msg-menu-react:focus-within .reaction-picker { display: flex; }
+.msg-menu-sep { height: 1px; margin: 3px 2px; background: var(--border); }
 .reaction-pick {
   width: 26px;
   height: 26px;
@@ -457,24 +475,44 @@
 .thread-last { color: var(--text-muted); font-weight: 400; }
 
 /* ── Quote-reply + forwarded ──────────────────────────────────────────────── */
+/* Forwarded + quote sit in .bubble-wrap, ABOVE the bubble -- not inside it, despite what
+   the template comment said. On own (right-aligned) messages the label therefore hung off
+   to the left of the bubble instead of lining up with it; these rules align it to the
+   bubble's own edge on each side. */
 .msg-forwarded {
-  display: inline-flex; align-items: center; gap: 4px;
-  margin-bottom: 2px;
-  font-size: 0.72rem; font-style: italic; color: var(--text-muted);
+  display: flex; align-items: center; gap: 4px;
+  margin-bottom: 1px; padding: 0 2px;
+  font-size: 0.68rem; font-style: italic; color: var(--text-muted);
 }
+.bubble-wrap-me .msg-forwarded { justify-content: flex-end; }
+.bubble-wrap-me .msg-quote { margin-left: auto; }
+/* One line, author and text side by side: stacked on two lines this quote alone was 45px,
+   taller than the message it quotes. */
 .msg-quote {
-  display: flex; flex-direction: column; gap: 1px;
-  width: 100%;
-  margin-bottom: 4px;
-  padding: 4px 8px;
+  display: flex; align-items: center; gap: 6px;
+  /* fit-content, not 100%: at width:100% the quote stretched the whole bubble column and
+     came out WIDER than the reply beneath it, which reads as the quote being the main
+     message. max-width keeps a long quote from running away. */
+  width: fit-content;
+  max-width: 100%;
+  // 24px: WCAG 2.2 SC 2.5.8 tap minimum -- the row measured 21px tall.
+  min-height: 24px;
+  margin-bottom: 3px;
+  padding: 2px 7px;
   text-align: left;
-  border-left: 3px solid var(--accent-text);
-  border-radius: 4px;
-  background: color-mix(in srgb, var(--accent-text) 8%, transparent);
+  // The bar is the only thing marking this as a quote, so it must not inherit the bubble's
+  // own text colour and vanish -- measured as an invisible border on own messages.
+  border-left: 2px solid var(--accent);
+  border-radius: 3px;
+  background: color-mix(in srgb, currentColor 10%, transparent);
   cursor: pointer;
+  opacity: 0.85;
 }
-.msg-quote:hover { background: color-mix(in srgb, var(--accent-text) 14%, transparent); }
-.msg-quote-author { font-size: 0.72rem; font-weight: 600; color: var(--accent-text); }
-.msg-quote-body { font-size: 0.78rem; color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.msg-quote:hover { opacity: 1; background: color-mix(in srgb, currentColor 16%, transparent); }
+.msg-quote-author { font-size: 0.68rem; font-weight: 600; flex-shrink: 0; }
+.msg-quote-body {
+  font-size: 0.72rem; min-width: 0; flex: 1;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: 0.85;
+}
 
 /* ── Pinned tag ────────────────────────────────────────────────────────────── */

@@ -1,0 +1,116 @@
+<div class="sd-backdrop" (click)="close.emit()"></div>
+
+<div class="sd-dialog" role="dialog" aria-modal="true" aria-label="Settings">
+  <header class="sd-head is-dialog-header">
+    <span class="sd-title">Settings</span>
+    <button type="button" class="sd-close" (click)="close.emit()" aria-label="Close">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+    </button>
+  </header>
+
+  <div class="sd-body">
+
+    <!-- ── Notifications ──────────────────────────────────────────────────── -->
+    <p class="sd-group-label">Notifications</p>
+
+    <div class="sd-row-group">
+      <div class="settings-row">
+        <span class="settings-row-label">Quiet hours</span>
+        <label class="switch">
+          <input type="checkbox" [checked]="settings.quietHours().enabled" (change)="onQuietToggle($event)" />
+          <span class="switch-track"></span>
+        </label>
+      </div>
+      <p class="settings-sub">Mute notification sound &amp; popups during a daily window.</p>
+      @if (settings.quietHours().enabled) {
+        <div class="quiet-times">
+          <label class="quiet-time">
+            <span>From</span>
+            <input type="time" [value]="settings.quietHours().start" (change)="onQuietTime('start', $event)" />
+          </label>
+          <label class="quiet-time">
+            <span>To</span>
+            <input type="time" [value]="settings.quietHours().end" (change)="onQuietTime('end', $event)" />
+          </label>
+        </div>
+        @if (settings.muted() && settings.status() !== 'DoNotDisturb') {
+          <p class="settings-hint">🌙 Quiet hours are active right now.</p>
+        }
+      }
+    </div>
+
+    <div class="sd-row-group">
+      <div class="settings-row">
+        <span class="settings-row-label">Pause notifications</span>
+      </div>
+      @if (settings.mutedUntilActive()) {
+        <p class="settings-sub">⏸️ Paused until {{ settings.prefs().mutedUntilMs | date:'EEE, HH:mm' }}.</p>
+        <button type="button" class="settings-resume" (click)="settings.unmute()">Resume notifications</button>
+      } @else {
+        <p class="settings-sub">Turn notifications off for a while.</p>
+        <div class="mute-presets">
+          <button type="button" class="mute-preset" (click)="settings.muteFor('30m')">30 min</button>
+          <button type="button" class="mute-preset" (click)="settings.muteFor('1h')">1 hour</button>
+          <button type="button" class="mute-preset" (click)="settings.muteFor('4h')">4 hours</button>
+          <button type="button" class="mute-preset" (click)="settings.muteFor('tomorrow')">Until tomorrow</button>
+        </div>
+      }
+    </div>
+
+    <div class="sd-row-group">
+      <div class="settings-row">
+        <span class="settings-row-label">Only notify for &#64;mentions</span>
+        <label class="switch">
+          <input type="checkbox" [checked]="settings.prefs().onlyWhenMentioned"
+                 (change)="onOnlyMentionedToggle($event)" />
+          <span class="switch-track"></span>
+        </label>
+      </div>
+      <p class="settings-sub">While notifications are off (DnD, quiet hours or paused), still alert me when someone &#64;mentions me.</p>
+    </div>
+
+    <!-- ── Appearance ─────────────────────────────────────────────────────── -->
+    <p class="sd-group-label">Appearance</p>
+
+    <div class="sd-row-group">
+      <div class="settings-row">
+        <span class="settings-row-label">Theme</span>
+        <!-- Sun / moon rather than a "Dark theme" switch: the two choices are shown side by
+             side, so which one is active is visible without reading the label. -->
+        <div class="theme-toggle" role="radiogroup" aria-label="Theme">
+          <button type="button" class="theme-opt" role="radio"
+                  [class.is-selected]="theme.theme() === 'light'"
+                  [attr.aria-checked]="theme.theme() === 'light'"
+                  (click)="setTheme('light')" title="Light" aria-label="Light theme">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="4"/>
+              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
+            </svg>
+          </button>
+          <button type="button" class="theme-opt" role="radio"
+                  [class.is-selected]="theme.theme() === 'dark'"
+                  [attr.aria-checked]="theme.theme() === 'dark'"
+                  (click)="setTheme('dark')" title="Dark" aria-label="Dark theme">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── About ──────────────────────────────────────────────────────────── -->
+    <p class="sd-group-label">About</p>
+
+    <div class="sd-row-group">
+      <div class="settings-row">
+        <span class="settings-row-label">Connection</span>
+        <span class="settings-row-value"
+              [style.color]="realtime.connectionState() === 'connected' ? 'var(--success)' : 'var(--text-muted)'">
+          {{ realtime.connectionState() === 'connected' ? 'Connected' : 'Disconnected' }}
+        </span>
+      </div>
+    </div>
+
+  </div>
+</div>

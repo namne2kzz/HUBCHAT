@@ -79,4 +79,18 @@ describe('GroupDmDialogComponent', () => {
 
     expect(emitted).toEqual([]);
   });
+
+  it('Escape closes the dialog', () => {
+    // Real keydown, not a call to the handler: the point is the @HostListener binding,
+    // which is what three of these dialogs were missing.
+    mount([user('a'), user('b')]);
+    let closed = 0;
+    component.close.subscribe(() => closed++);
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    fixture.detectChanges();
+
+    expect(closed).toBe(1);
+  });
+
 });

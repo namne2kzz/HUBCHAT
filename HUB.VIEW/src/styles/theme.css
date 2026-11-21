@@ -27,6 +27,8 @@
   --gray-200:  #D3D3D0;
   --gray-400:  #A8A8A4;
   --gray-500:  #787874;
+  /* The step the ramp was missing: --gray-500 is only 4.43:1 on white, below AA. */
+  --gray-600:  #6B6B67;
   --gray-700:  #52524E;
   --gray-800:  #3A3A37;
   --gray-900:  #262624;
@@ -82,7 +84,9 @@
   /* Chu */
   --text-primary:   var(--ink);
   --text-secondary: var(--gray-700);
-  --text-muted:     var(--gray-500);
+  /* gray-600, not gray-500: timestamps and captions measured 4.43:1 on --bg-surface and
+     4.03:1 on --bg-surface-2, both under AA. Dark mode keeps its own value. */
+  --text-muted:     var(--gray-600);
   --text-inverse:   var(--gray-0);
 
   /* Cam - accent */
@@ -91,12 +95,16 @@
   --accent-soft:     var(--orange-100);
   --accent-subtle:   var(--orange-50);
   --accent-text:     var(--orange-700);
-  --accent-contrast: var(--gray-0);
+  /* Ink, not white: white on --orange-500 is 2.87:1 while ink is 6.26:1, and dark mode
+     already uses ink here. Keeps the brand orange untouched. */
+  --accent-contrast: var(--ink);
   --accent-gradient: var(--orange-500);
 
   /* Bong bong chat - minh = cam (diu bot cho do choi), doi phuong = xam nhat */
   --bubble-me-bg:       color-mix(in srgb, var(--orange-500) 88%, #ffffff);
-  --bubble-me-text:     var(--gray-0);
+  /* Ink for the same reason as --accent-contrast: white on this orange is 2.57:1, ink 6.99:1.
+     Dark mode already sends ink here. */
+  --bubble-me-text:     var(--ink);
   --bubble-me-border:   transparent;
   --bubble-them-bg:     var(--gray-50);
   --bubble-them-text:   var(--ink);
@@ -109,6 +117,7 @@
   /* Rail icon - toi o ca 2 theme (xem muc 4) */
   --rail-bg:    var(--ink);
   --bg-sidebar: var(--gray-25);
+
 
   /* Trang thai */
   --success:       var(--state-success);
@@ -151,8 +160,12 @@
   --bg-active:    var(--gray-900);
   --bg-overlay:   rgba(0, 0, 0, 0.62);
 
-  --border:        var(--gray-900);
-  --border-strong: var(--gray-800);
+  /* gray-800, not gray-900: --bg-surface is also gray-900 in dark, so every divider drawn
+     with --border on a card or dialog was literally the same colour as the surface under
+     it and did not render at all. Measured in the browser: 3 invisible rules in the status
+     dialog alone. gray-800 is the next step up and stays subtle. */
+  --border:        var(--gray-800);
+  --border-strong: var(--gray-700);
 
   --text-primary:   var(--gray-25);
   --text-secondary: var(--gray-200);

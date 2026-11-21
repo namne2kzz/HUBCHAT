@@ -1,12 +1,15 @@
 <div class="cs-backdrop" (click)="close.emit()"></div>
 
 <div class="cs-dialog" role="dialog" aria-modal="true" aria-label="Set a status">
-  <header class="cs-head">
+  <header class="cs-head is-dialog-header">
     <span class="cs-title">Set a status</span>
     <button type="button" class="cs-close" (click)="close.emit()" aria-label="Close">
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
     </button>
   </header>
+
+  <div class="cs-cols">
+  <div class="cs-col cs-col--main">
 
   <!-- Emoji + note, Slack-style single row -->
   <div class="cs-row">
@@ -24,6 +27,19 @@
     }
   </div>
 
+  <!-- Clear-after -->
+  <label class="cs-clear cs-clear--end">
+    <span class="cs-label">Clear after</span>
+    <select class="cs-select" (change)="onClearChange($event)">
+      @for (o of clearOptions; track o.label) {
+        <option [value]="o.minutes === null ? 'null' : o.minutes" [selected]="clearAfterMin() === o.minutes">{{ o.label }}</option>
+      }
+    </select>
+  </label>
+
+  </div>
+  <div class="cs-col cs-col--aside">
+
   <!-- One-tap presets -->
   <p class="cs-label">Suggestions</p>
   <div class="cs-presets">
@@ -35,15 +51,8 @@
     }
   </div>
 
-  <!-- Clear-after -->
-  <label class="cs-clear">
-    <span class="cs-label">Clear after</span>
-    <select class="cs-select" (change)="onClearChange($event)">
-      @for (o of clearOptions; track o.label) {
-        <option [value]="o.minutes === null ? 'null' : o.minutes" [selected]="clearAfterMin() === o.minutes">{{ o.label }}</option>
-      }
-    </select>
-  </label>
+  </div>
+  </div>
 
   <footer class="cs-foot">
     <button type="button" class="cs-ghost" (click)="clear()" [disabled]="saving()">Clear status</button>

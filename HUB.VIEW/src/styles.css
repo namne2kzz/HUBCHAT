@@ -60,6 +60,17 @@ body {
   transition: border-color .15s, box-shadow .15s;
 }
 .auth-input::placeholder { color: var(--text-muted); }
+/* Keyboard focus ring.
+   The app already styles focus on inputs (3px --accent-soft, see .field-input:focus) but
+   nothing on buttons or links, so a keyboard user got the browser default: measured as a
+   0.67px near-black outline, invisible on dark. :focus-visible, not :focus, so a mouse
+   click never shows the ring. One rule covers every button and link in the app. */
+:where(button, a, [role="button"], [tabindex]:not([tabindex="-1"])):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: var(--radius-xs);
+}
+
 .auth-input:focus { outline: none; border-color: var(--accent-text); box-shadow: 0 0 0 3px var(--accent-soft); }
 .auth-error {
   width: 100%; margin-bottom: 0.9rem; padding: 0.7rem 0.85rem;
@@ -90,8 +101,32 @@ body {
   color: var(--text-primary);
 }
 
+/* Narrow screens: the fixed 56 + 260px columns left only 164px for the chat at 480px wide,
+   which pushed three topbar buttons (Files & media, Search, Channel details) off-screen
+   with no horizontal scroll to reach them. The channel sidebar narrows, then goes away;
+   the rail keeps the channel list reachable. Measured, not guessed: those three buttons
+   sat at x=481-583 on a 480px viewport. */
+@media (max-width: 860px) {
+  .app-shell { grid-template-columns: 56px 200px 1fr; }
+}
+@media (max-width: 640px) {
+  /* Narrowed, never hidden. Hiding it would use the space better, but only once a channel
+     is actually open -- on the channel-list route the sidebar IS the content. Nothing here
+     says which route is showing: selectedChannelId keeps the last channel after going back
+     to the list, and <main> renders a page component on both routes so :has() cannot tell
+     them apart either. Both were tried and measured. */
+  .app-shell { grid-template-columns: 56px 168px 1fr; }
+
+  /* Topbar narrow-screen rules live in channel-detail-page.component.scss: component
+     styles load after this file, so a media query here lost to the component's own
+     .topbar / .topbar-actions declarations. */
+}
+
 /* ── Rail (narrow icon strip) ───────────────────────────────────────────────── */
 .rail {
+  /* positioning context for .rail-divider, which is pinned to the same y as the
+     .sub-head / .topbar rules so all three read as one line across the app. */
+  position: relative;
   display: flex; flex-direction: column; align-items: center;
   padding: 10px 0;
   background: var(--rail-bg);
@@ -106,7 +141,9 @@ body {
   font-weight: 800; font-size: 15px; color: var(--accent-contrast);
   background: var(--accent-gradient);
 }
-.rail-divider { width: 28px; height: 1px; background: var(--border); margin: 4px 0 6px; }
+/* 54px tinh tu dinh rail = dung hang voi duong ke duoi .sub-head va .topbar.
+   Truoc do ba duong nam o 59 / 52 / 54 va nhin ro la lech. */
+.rail-divider { width: 28px; height: 1px; background: var(--border); margin: 0; position: absolute; top: 53px; left: 50%; transform: translateX(-50%); }
 .rail-btn {
   position: relative;
   width: 40px; height: 40px; border-radius: 12px;
@@ -141,26 +178,18 @@ body {
   border-right: 1px solid var(--border);
   overflow: hidden;
 }
+/* Fixed height, not padding alone: the Channels header carries a 34px logo and two lines
+   of text while Notifications and Settings carry one line, so equal padding still gave
+   three different header heights and the divider jumped when switching tabs. */
 .sub-head {
   display: flex; align-items: center; gap: 10px;
-  padding: 11px 12px; flex-shrink: 0;
+  height: 54px; box-sizing: border-box;
+  padding: 0 12px; flex-shrink: 0;
   border-bottom: 1px solid var(--border);
 }
 .sub-head--flex { justify-content: space-between; }
-/* Workspace logo avatar in sidebar header */
-.sub-ws-logo {
-  width: 34px; height: 34px; border-radius: 10px; flex-shrink: 0;
-  display: flex; align-items: center; justify-content: center;
-  font-weight: 800; font-size: 14px; color: var(--accent-contrast);
-  background: var(--accent-gradient);
-  box-shadow: 0 1px 4px rgba(0,0,0,0.15);
-}
 .sub-ws-info { display: flex; flex-direction: column; min-width: 0; flex: 1; }
 .sub-ws-name { font-size: 0.875rem; font-weight: 700; color: var(--text-primary); margin: 0; line-height: 1.3; }
-.sub-ws-sub  {
-  font-size: 0.67rem; color: var(--text-muted); margin: 1px 0 0;
-  letter-spacing: 0.02em; text-transform: uppercase; font-weight: 500;
-}
 .sub-scroll  { flex: 1; overflow-y: auto; padding: 6px 6px 12px; }
 .sub-section { padding: 10px 0 4px; }
 .sub-empty   { font-size: 0.8rem; color: var(--text-muted); padding: 4px 10px; }
@@ -202,6 +231,22 @@ body {
 .settings-name  { font-size: 0.88rem; font-weight: 600; color: var(--text-primary); }
 .settings-email { font-size: 0.7rem; color: var(--text-muted); margin-top: 1px; }
 .settings-section { margin: 8px 0; }
+/* Shared with the settings dialog: these used to live in shell-layout.component.scss,
+   where the dialog component could not reach them. */
+.mute-presets { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.mute-preset {
+  padding: 5px 10px; font-size: 0.8rem;
+  color: var(--text-primary); background: var(--bg-surface-2);
+  border: 1px solid var(--border); border-radius: 999px; cursor: pointer;
+}
+.mute-preset:hover { border-color: var(--accent-text); color: var(--accent-text); }
+.settings-resume {
+  margin-top: 8px; padding: 6px 12px; font-size: 0.82rem;
+  color: var(--accent-contrast); background: var(--accent);
+  border: none; border-radius: 6px; cursor: pointer;
+}
+.settings-resume:hover { background: var(--accent-hover); }
+
 .settings-row {
   display: flex; align-items: center; justify-content: space-between;
   padding: 6px 10px; font-size: 0.82rem;
@@ -349,10 +394,15 @@ body {
 
 .nav-item {
   position: relative;
-  display: flex; align-items: center; gap: 0.7rem;
-  padding: 0.5rem 0.7rem; margin: 1px 0;
+  display: flex; align-items: center; gap: 0.6rem;
+  /* width:100% + border-box so every row is the same length whatever the channel name:
+     without it the hover/active highlight shrink-wrapped the text and the rows measured
+     158 / 109 / 101 / 85px, a different shape each. */
+  width: 100%; box-sizing: border-box;
+  padding: 0.3rem 0.7rem; margin: 0;
   border-radius: var(--radius-sm);
   color: var(--text-secondary); font-size: 0.875rem; font-weight: 500;
+  text-align: left;
   cursor: pointer; transition: background .12s, color .12s;
 }
 .nav-item:hover { background: var(--bg-hover); color: var(--text-primary); }
@@ -455,7 +505,9 @@ body {
 }
 
 /* ── Composer ───────────────────────────────────────────────────────────────── */
-.composer { padding: 0.75rem 1.25rem 1rem; }
+/* Bottom padding matches the sides: 1rem underneath left a visible dead strip below the
+   hint line, since the hint already carries its own margin. */
+.composer { padding: 0.75rem 1.25rem 0.5rem; }
 .composer-box {
   display: flex; align-items: flex-end; gap: 0.5rem;
   padding: 0.55rem 0.6rem 0.55rem 0.9rem;
@@ -477,7 +529,7 @@ body {
 }
 .send-btn:hover { background: var(--accent-hover); }
 .send-btn:disabled { opacity: 0.4; cursor: not-allowed; }
-.composer-hint { font-size: 0.7rem; color: var(--text-muted); margin: 0.5rem 0 0 0.25rem; }
+.composer-hint { font-size: 0.66rem; color: var(--text-muted); margin: 0.2rem 0 0 0.25rem; }
 
 /* Page headings + generic surfaces */
 .page-wrap { display: flex; flex-direction: column; height: 100%; padding: 1.5rem; overflow-y: auto; }
@@ -549,7 +601,7 @@ body {
 
 .icon-btn-xs {
   display: inline-flex; align-items: center; justify-content: center;
-  width: 22px; height: 22px; border-radius: 6px; flex-shrink: 0;
+  min-width: 24px; min-height: 24px; border-radius: 6px; flex-shrink: 0;
   color: var(--text-muted); background: transparent; border: none; cursor: pointer;
   transition: background .12s, color .12s;
 }
@@ -659,17 +711,31 @@ body {
 @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
 .dialog-panel {
   width: 100%; max-width: 480px; margin: 1rem;
-  background: var(--bg-surface);
+  /* --bg-sidebar: the same colour as the nav rail/sidebar, so a dialog reads as part of
+     the app's own chrome rather than a lighter card floating over it. */
+  background: var(--bg-sidebar);
   border: 1px solid var(--border-strong);
   border-radius: var(--radius);
   box-shadow: var(--shadow);
   animation: slideUp .18s ease-out;
 }
 @keyframes slideUp { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
-.dialog-header {
+/* Dialog header rule.
+   A flat --bg-surface header was indistinguishable from the body below it, so a dialog
+   read as one undivided slab. One orange rule under the header marks it, fading out to
+   the right so it reads as a brand accent rather than a bar. Drawn as the element's own
+   background (2px tall, pinned to the bottom) instead of border-image, which cannot be
+   combined with a radius. .dialog-header carries it for the shared markup;
+   .is-dialog-header is for the dialogs that style their own header element. */
+.dialog-header,
+.is-dialog-header {
   display: flex; align-items: center; justify-content: space-between;
-  padding: 1.1rem 1.25rem 0.9rem;
-  border-bottom: 1px solid var(--border);
+  padding: 0.7rem 1rem;
+  /* A flat 1px rule at 55% accent, not a gradient: the gradient faded to nothing on the
+     right and read as an unfinished line, and a solid 2px bar was louder than the title
+     above it. This marks the header without shouting. */
+  border-bottom: 1px solid color-mix(in srgb, var(--accent) 55%, transparent);
+  background-image: none;
 }
 .dialog-header h2, .dialog-title { margin: 0; font-size: 1rem; font-weight: 700; color: var(--text-primary); }
 .dialog-error {
@@ -678,19 +744,22 @@ body {
   background: var(--danger-soft); border: 1px solid var(--danger-border);
   border-radius: var(--radius-sm);
 }
-.dialog-body { padding: 1.25rem 1.25rem 0.5rem; display: flex; flex-direction: column; gap: 1.1rem; }
+.dialog-body { padding: 0.85rem 1rem 0.5rem; display: flex; flex-direction: column; gap: 0.75rem; }
 .dialog-footer {
   display: flex; justify-content: flex-end; gap: 0.6rem;
-  padding: 0.9rem 1.25rem 1.1rem;
+  padding: 0.7rem 1rem;
   border-top: 1px solid var(--border);
 }
 
 /* Type picker */
 .type-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; }
+/* --bg-surface, not --bg-sunken: the panel itself is now --bg-sidebar, and in dark both
+   of those resolve to #0B0B0A, so a sunken field would be invisible against it. This is
+   the lighter, raised field the dashboard uses. */
 .type-btn {
   display: flex; align-items: flex-start; gap: 0.6rem;
-  padding: 0.7rem 0.75rem; border-radius: var(--radius-sm);
-  border: 1px solid var(--border); background: var(--bg-sunken);
+  padding: 0.5rem 0.65rem; border-radius: var(--radius-sm);
+  border: 1px solid var(--border); background: var(--bg-surface);
   cursor: pointer; transition: border-color .12s, background .12s; text-align: left;
 }
 .type-btn:hover { border-color: var(--border-strong); }
@@ -704,17 +773,17 @@ body {
 .field-label { font-size: 0.78rem; font-weight: 600; color: var(--text-secondary); letter-spacing: 0.03em; }
 .field-optional { font-size: 0.68rem; color: var(--text-muted); font-weight: 400; margin-left: 0.25rem; }
 .field-input {
-  width: 100%; padding: 0.6rem 0.75rem; font-size: 0.875rem; font-family: inherit;
-  color: var(--text-primary); background: var(--bg-sunken);
+  width: 100%; padding: 0.45rem 0.7rem; font-size: 0.875rem; font-family: inherit;
+  color: var(--text-primary); background: var(--bg-surface);
   border: 1px solid var(--border-strong); border-radius: var(--radius-sm);
   transition: border-color .15s, box-shadow .15s;
 }
 .field-input::placeholder { color: var(--text-muted); }
 .field-input:focus { outline: none; border-color: var(--accent-text); box-shadow: 0 0 0 3px var(--accent-soft); }
-.name-wrap { display: flex; align-items: center; gap: 0; overflow: hidden; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--bg-sunken); transition: border-color .15s, box-shadow .15s; }
+.name-wrap { display: flex; align-items: center; gap: 0; overflow: hidden; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--bg-surface); transition: border-color .15s, box-shadow .15s; }
 .name-wrap:focus-within { border-color: var(--accent-text); box-shadow: 0 0 0 3px var(--accent-soft); }
-.name-hash { padding: 0.6rem 0 0.6rem 0.75rem; color: var(--text-muted); font-size: 1rem; font-weight: 600; user-select: none; flex-shrink: 0; }
-.name-input { flex: 1; padding: 0.6rem 0.75rem 0.6rem 0.25rem; font-size: 0.875rem; font-family: inherit; color: var(--text-primary); background: transparent; border: none; outline: none; }
+.name-hash { padding: 0.45rem 0 0.45rem 0.7rem; color: var(--text-muted); font-size: 1rem; font-weight: 600; user-select: none; flex-shrink: 0; }
+.name-input { flex: 1; padding: 0.45rem 0.7rem 0.45rem 0.25rem; font-size: 0.875rem; font-family: inherit; color: var(--text-primary); background: transparent; border: none; outline: none; }
 .name-input::placeholder { color: var(--text-muted); }
 
 /* Buttons */
@@ -771,8 +840,12 @@ body {
 .bubble .md-code::-webkit-scrollbar { height: 7px; }
 .bubble .md-code::-webkit-scrollbar-thumb { background: var(--scrollbar-thumb); border-radius: 4px; }
 .bubble .md-code::-webkit-scrollbar-track { background: transparent; }
+/* A one-item list is what you get when someone types "1." or "- x" on a single line.
+   The default list margins then make a two-character bubble taller and wider than a
+   plain one, so the indent only earns its space once the list has a second item. */
 .bubble .md-list { margin: 2px 0; padding-left: 20px; }
 .bubble .md-list li { margin: 1px 0; }
+.bubble .md-list:only-child:has(li:only-child) { margin: 0; padding-left: 0; list-style: none; }
 .bubble .md-quote {
   margin: 3px 0;
   padding: 2px 0 2px 10px;

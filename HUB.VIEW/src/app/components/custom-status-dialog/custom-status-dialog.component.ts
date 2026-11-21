@@ -1,5 +1,5 @@
 import {
-  ChangeDetectionStrategy, Component, computed, inject, input, OnInit, output, signal,
+  ChangeDetectionStrategy, Component, computed, HostListener, inject, input, OnInit, output, signal,
 } from '@angular/core';
 import { PresenceService } from '../../services/presence.service';
 
@@ -127,4 +127,11 @@ export class CustomStatusDialogComponent implements OnInit {
       this.saving.set(false);
     }
   }
+
+  /** Escape closes the dialog, matching ConfirmDialogComponent. */
+  @HostListener('document:keydown.escape')
+  protected onEscape(): void {
+    this.close.emit();
+  }
+
 }

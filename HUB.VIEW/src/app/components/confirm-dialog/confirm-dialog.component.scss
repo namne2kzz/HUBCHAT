@@ -3,7 +3,7 @@
 .cd-backdrop {
   position: fixed;
   inset: 0;
-  background: var(--bg-overlay, rgba(0, 0, 0, 0.55));
+  background: var(--bg-overlay);
   z-index: 80;
 }
 
@@ -14,10 +14,13 @@
   transform: translate(-50%, -50%);
   z-index: 81;
   width: min(92vw, 400px);
-  background: var(--bg-sidebar, #1a1d29);
-  border: 1px solid var(--border, rgba(255, 255, 255, 0.08));
-  border-radius: 14px;
-  box-shadow: 0 20px 60px var(--bg-overlay, rgba(0, 0, 0, 0.5));
+  /* Same tokens as every other dialog. The hex fallbacks here were from a different
+     palette (#1a1d29 is blue-grey; this theme is warm neutral) and the token names all
+     exist, so the fallbacks only ever fired as a wrong colour. */
+  background: var(--bg-sidebar);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-lg);
   overflow: hidden;
   animation: cd-pop 0.14s ease-out;
 }
@@ -41,23 +44,23 @@
   align-items: center;
   justify-content: center;
 
-  &.cd-icon-primary { background: var(--accent-soft,  rgba(99, 102, 241, 0.14)); color: var(--accent,  #818cf8); }
-  &.cd-icon-danger  { background: var(--danger-soft,  rgba(248, 113, 113, 0.14)); color: var(--danger,  #f87171); }
-  &.cd-icon-warning { background: var(--warning-soft, rgba(245, 180, 69, 0.16));  color: var(--warning, #f5b445); }
-  &.cd-icon-success { background: var(--success-soft, rgba(52, 211, 153, 0.15));  color: var(--success, #34d399); }
+  &.cd-icon-primary { background: var(--accent-soft); color: var(--accent); }
+  &.cd-icon-danger  { background: var(--danger-soft); color: var(--danger); }
+  &.cd-icon-warning { background: var(--warning-soft);  color: var(--warning); }
+  &.cd-icon-success { background: var(--success-soft);  color: var(--success); }
 }
 
 .cd-text { min-width: 0; }
 .cd-title {
   font-size: 0.95rem;
   font-weight: 700;
-  color: var(--text-primary, #e6e8ee);
+  color: var(--text-primary);
   margin: 2px 0 0;
 }
 .cd-desc {
   font-size: 0.82rem;
   line-height: 1.45;
-  color: var(--text-muted, #8b93a7);
+  color: var(--text-muted);
   margin: 6px 0 0;
 }
 
@@ -80,11 +83,11 @@
 }
 .cd-btn-ghost {
   background: transparent;
-  color: var(--text-secondary, #b6bccb);
-  border: 1px solid var(--border-strong, rgba(255, 255, 255, 0.14));
-  &:hover { background: var(--bg-hover, rgba(255, 255, 255, 0.06)); color: var(--text-primary, #e6e8ee); }
+  color: var(--text-secondary);
+  border: 1px solid var(--border-strong);
+  &:hover { background: var(--bg-hover); color: var(--text-primary); }
 }
-.cd-btn-primary { background: var(--accent,  #6366f1); &:hover { background: var(--accent-hover, #4f52d6); } }
-.cd-btn-danger  { background: var(--danger,  #f87171); &:hover { filter: brightness(1.08); } }
-.cd-btn-warning { background: var(--warning, #f5b445); color: #1a1305; &:hover { filter: brightness(1.06); } }
-.cd-btn-success { background: var(--success, #34d399); color: #052117; &:hover { filter: brightness(1.06); } }
+.cd-btn-primary { background: var(--accent); &:hover { background: var(--accent-hover); } }
+.cd-btn-danger  { background: var(--danger); &:hover { filter: brightness(1.08); } }
+.cd-btn-warning { background: var(--warning); color: #1a1305; &:hover { filter: brightness(1.06); } }
+.cd-btn-success { background: var(--success); color: #052117; &:hover { filter: brightness(1.06); } }

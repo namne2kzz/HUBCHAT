@@ -23,6 +23,7 @@ import { NotificationDto, NotificationType } from '../models/notification.model'
 import { CreateChannelDialogComponent } from '../components/create-channel-dialog/create-channel-dialog.component';
 import { ConfirmDialogComponent } from '../components/confirm-dialog/confirm-dialog.component';
 import { CustomStatusDialogComponent } from '../components/custom-status-dialog/custom-status-dialog.component';
+import { SettingsDialogComponent } from '../components/settings-dialog/settings-dialog.component';
 import { GroupDmDialogComponent } from '../components/group-dm-dialog/group-dm-dialog.component';
 
 export type SideTab = 'channels' | 'notifications' | 'settings';
@@ -30,7 +31,7 @@ export type SideTab = 'channels' | 'notifications' | 'settings';
 @Component({
   selector: 'app-shell-layout',
   standalone: true,
-  imports: [RouterOutlet, CreateChannelDialogComponent, ConfirmDialogComponent, CustomStatusDialogComponent, GroupDmDialogComponent, DatePipe, NgClass],
+  imports: [RouterOutlet, CreateChannelDialogComponent, ConfirmDialogComponent, CustomStatusDialogComponent, SettingsDialogComponent, GroupDmDialogComponent, DatePipe, NgClass],
   templateUrl: './shell-layout.component.html',
   styleUrl: './shell-layout.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -107,6 +108,8 @@ export class ShellLayoutComponent implements OnInit {
   protected readonly selectedChannelId = this.channelSvc.selectedId;
   protected readonly unreadMap         = signal<Record<string, number>>({});
   protected readonly createDialogOpen  = signal(false);
+  /** The full settings dialog; the sidebar keeps only presence + sign-out. */
+  protected readonly settingsDialogOpen = signal(false);
   protected readonly loadingChannels   = signal(true);
   protected readonly loadingNotifs     = signal(false);
 
@@ -489,21 +492,6 @@ export class ShellLayoutComponent implements OnInit {
       case 'DoNotDisturb': return 'presence-dnd';
       default:             return 'presence-offline';
     }
-  }
-
-  /** Toggles the quiet-hours schedule on/off. @param event Checkbox change event. */
-  protected onQuietToggle(event: Event): void {
-    this.settings.setQuietHours({ enabled: (event.target as HTMLInputElement).checked });
-  }
-
-  /** Updates a quiet-hours boundary time. @param field Which end. @param event Time input event. */
-  protected onQuietTime(field: 'start' | 'end', event: Event): void {
-    this.settings.setQuietHours({ [field]: (event.target as HTMLInputElement).value });
-  }
-
-  /** Toggles "only notify for @mentions while muted". @param event Checkbox event. */
-  protected onOnlyMentionedToggle(event: Event): void {
-    this.settings.setOnlyWhenMentioned((event.target as HTMLInputElement).checked);
   }
 
   /** Presence-dot modifier class for the current user's own status (drives the rail avatar dot). */

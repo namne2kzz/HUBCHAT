@@ -1,5 +1,5 @@
 import {
-  ChangeDetectionStrategy, Component, DestroyRef, inject, input, OnInit, output, signal,
+  ChangeDetectionStrategy, Component, DestroyRef, HostListener, inject, input, OnInit, output, signal,
 } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -168,4 +168,11 @@ export class ChannelInfoPanelComponent implements OnInit {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({ next: () => this.joined.emit(), error: () => { /* ignore */ } });
   }
+
+  /** Escape closes the dialog, matching ConfirmDialogComponent. */
+  @HostListener('document:keydown.escape')
+  protected onEscape(): void {
+    this.close.emit();
+  }
+
 }

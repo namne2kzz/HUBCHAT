@@ -6,7 +6,7 @@
   <nav class="rail" aria-label="Main navigation">
 
     <div class="rail-top">
-      <div class="rail-ws-icon" [title]="workspaceName()">{{ workspaceName().charAt(0) }}</div>
+      <div class="rail-ws-icon" [title]="workspaceName() + ' · NHub'">{{ workspaceName().charAt(0) }}</div>
       <div class="rail-divider"></div>
 
       <!-- Channels -->
@@ -65,11 +65,11 @@
       @case ('channels') {
 
         <!-- Workspace header -->
+        <!-- No logo here: the rail to the left already shows the same workspace initial,
+             right next to this header. -->
         <div class="sub-head">
-          <div class="sub-ws-logo" [title]="workspaceName()">{{ workspaceName().charAt(0) }}</div>
           <div class="sub-ws-info">
             <p class="sub-ws-name">{{ workspaceName() }}</p>
-            <p class="sub-ws-sub">NHub</p>
           </div>
         </div>
 
@@ -329,86 +329,17 @@
             }
           </div>
 
-          <!-- Quiet hours (notification schedule) -->
+          <!-- Everything else lives in the settings dialog: this sidebar is a 260px
+               column and settings keep being added, so the full list no longer fits. -->
           <div class="settings-section">
-            <div class="settings-row">
-              <span class="settings-row-label">Quiet hours</span>
-              <label class="switch">
-                <input type="checkbox" [checked]="settings.quietHours().enabled" (change)="onQuietToggle($event)" />
-                <span class="switch-track"></span>
-              </label>
-            </div>
-            <p class="settings-sub">Mute notification sound &amp; popups during a daily window.</p>
-            @if (settings.quietHours().enabled) {
-              <div class="quiet-times">
-                <label class="quiet-time">
-                  <span>From</span>
-                  <input type="time" [value]="settings.quietHours().start" (change)="onQuietTime('start', $event)" />
-                </label>
-                <label class="quiet-time">
-                  <span>To</span>
-                  <input type="time" [value]="settings.quietHours().end" (change)="onQuietTime('end', $event)" />
-                </label>
-              </div>
-              @if (settings.muted() && settings.status() !== 'DoNotDisturb') {
-                <p class="settings-hint">🌙 Quiet hours are active right now.</p>
-              }
-            }
-          </div>
-
-          <!-- Pause notifications ("turn off until…") -->
-          <div class="settings-section">
-            <div class="settings-row">
-              <span class="settings-row-label">Pause notifications</span>
-            </div>
-            @if (settings.mutedUntilActive()) {
-              <p class="settings-sub">⏸️ Paused until {{ settings.prefs().mutedUntilMs | date:'EEE, HH:mm' }}.</p>
-              <button type="button" class="settings-resume" (click)="settings.unmute()">Resume notifications</button>
-            } @else {
-              <p class="settings-sub">Turn notifications off for a while.</p>
-              <div class="mute-presets">
-                <button type="button" class="mute-preset" (click)="settings.muteFor('30m')">30 min</button>
-                <button type="button" class="mute-preset" (click)="settings.muteFor('1h')">1 hour</button>
-                <button type="button" class="mute-preset" (click)="settings.muteFor('4h')">4 hours</button>
-                <button type="button" class="mute-preset" (click)="settings.muteFor('tomorrow')">Until tomorrow</button>
-              </div>
-            }
-          </div>
-
-          <!-- Only when mentioned -->
-          <div class="settings-section">
-            <div class="settings-row">
-              <span class="settings-row-label">Only notify for &#64;mentions</span>
-              <label class="switch">
-                <input type="checkbox" [checked]="settings.prefs().onlyWhenMentioned"
-                       (change)="onOnlyMentionedToggle($event)" />
-                <span class="switch-track"></span>
-              </label>
-            </div>
-            <p class="settings-sub">While notifications are off (DnD, quiet hours or paused), still alert me when someone &#64;mentions me.</p>
-          </div>
-
-          <!-- Appearance -->
-          <div class="settings-section">
-            <span class="section-label">Appearance</span>
-            <div class="settings-row">
-              <span class="settings-row-label">Dark theme</span>
-              <label class="switch">
-                <input type="checkbox" [checked]="theme.theme() === 'dark'" (change)="theme.toggle()">
-                <span class="switch-track"></span>
-              </label>
-            </div>
-          </div>
-
-          <!-- Connection -->
-          <div class="settings-section">
-            <div class="settings-row">
-              <span class="settings-row-label">Connection</span>
-              <span class="settings-row-value"
-                    [style.color]="realtime.connectionState() === 'connected' ? 'var(--success)' : 'var(--text-muted)'">
-                {{ realtime.connectionState() === 'connected' ? 'Connected' : 'Disconnected' }}
-              </span>
-            </div>
+            <button type="button" class="settings-more-btn" (click)="settingsDialogOpen.set(true)">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="3"/>
+                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9c.14.63.68 1.1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+              </svg>
+              <span>More settings</span>
+              <svg class="settings-more-caret" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+            </button>
           </div>
 
           <div class="settings-section" style="margin-top:auto">
@@ -439,6 +370,11 @@
     [workspaceId]="createChannelRepoId()"
     (created)="onChannelCreated($event)"
     (close)="createDialogOpen.set(false)" />
+}
+
+<!-- Settings dialog (everything beyond presence + sign-out) -->
+@if (settingsDialogOpen()) {
+  <app-settings-dialog (close)="settingsDialogOpen.set(false)" />
 }
 
 <!-- Custom status dialog -->

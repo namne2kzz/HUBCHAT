@@ -3,6 +3,14 @@
 -- Workspace: NEXUS KABAN  (00000000-0000-0000-0002-000000000001)
 -- 5 channels · all 10 DASHBOARD users · 40 messages with natural timestamps.
 --
+-- This file is UTF-8 and the message bodies contain emoji. Piping it through a Windows
+-- shell hands psql CP1252 bytes and every emoji lands in the database double-encoded
+-- (🚀 stored as "ðŸš€"). Load it with the client encoding pinned:
+--
+--   docker exec -i -e PGCLIENTENCODING=UTF8 hub-postgres psql -U hub -d hub_chat < seed/hub_chat_seed.sql
+--
+-- or copy the file into the container first and run psql -f against the copy.
+--
 -- HOW TO RUN:
 --   docker exec -i hub-postgres-1 psql -U hub -d hub_chat < seed/hub_chat_seed.sql
 --

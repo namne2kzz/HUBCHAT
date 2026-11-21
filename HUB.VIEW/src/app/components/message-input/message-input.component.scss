@@ -17,7 +17,7 @@
   display: flex;
   align-items: center;
   gap: 2px;
-  padding: 4px 6px;
+  padding: 2px 6px;
   border-bottom: 1px solid var(--border);
 }
 .fmt-btn {
@@ -95,14 +95,14 @@
   gap: 8px;
   // The component zeroes .composer-box padding (so the toolbar meets the top edge), which also removed
   // the box's own breathing room — restore it here so text and the send button are not flush to the frame.
-  padding: 8px 10px 10px;
+  padding: 5px 8px 6px;
 }
 .composer-input {
   flex: 1;
   min-width: 0;
   max-height: 40vh;
-  // Vertically centre the single-line text against the 34px send button.
-  padding: 6px 0;
+  // Vertically centre the single-line text against the send button.
+  padding: 4px 0;
 }
 
 /* ── Attach button + preview strip (CF-5) ──────────────────────────────────── */

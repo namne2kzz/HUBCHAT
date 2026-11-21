@@ -172,25 +172,7 @@
 <ng-template #hoverTpl let-row>
   @if (canReact() || row.canEdit || row.canDelete) {
     <div class="msg-toolbar"
-         [class.msg-toolbar-open]="pickerFor() === row.msg.id || menuFor() === row.msg.id">
-      @if (canReact()) {
-        @for (e of quickEmojis.slice(0, 3); track e) {
-          <button type="button" class="tb-btn tb-emoji" [title]="'React ' + e" (click)="toggle(row.msg.id, e)">{{ e }}</button>
-        }
-        <div class="tb-pop-wrap">
-          <button type="button" class="tb-btn" title="Add reaction" aria-label="Add reaction"
-                  [attr.aria-expanded]="pickerFor() === row.msg.id" (click)="togglePicker(row.msg.id)">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg>
-          </button>
-          @if (pickerFor() === row.msg.id) {
-            <div class="reaction-picker" role="menu" aria-label="Pick a reaction">
-              @for (e of quickEmojis; track e) {
-                <button type="button" class="reaction-pick" role="menuitem" (click)="toggle(row.msg.id, e)">{{ e }}</button>
-              }
-            </div>
-          }
-        </div>
-      }
+         [class.msg-toolbar-open]="menuFor() === row.msg.id">
       @if (canReact() || row.canEdit || row.canDelete) {
         <div class="tb-pop-wrap">
           <button type="button" class="tb-btn" title="More actions" aria-label="More actions"
@@ -224,6 +206,24 @@
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
                   <span>Delete message</span>
                 </button>
+              }
+              <!-- Reaction last, and its emoji row only appears on hover/focus of this
+                   item: showing the emojis on every message hover was the noise. -->
+              @if (canReact()) {
+                <div class="msg-menu-sep"></div>
+                <div class="msg-menu-react" role="group" aria-label="React">
+                  <button type="button" class="msg-menu-item msg-menu-item-react" role="menuitem"
+                          [attr.aria-expanded]="false">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg>
+                    <span>React</span>
+                    <svg class="msg-menu-caret" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                  </button>
+                  <div class="reaction-picker" role="menu" aria-label="Pick a reaction">
+                    @for (e of quickEmojis; track e) {
+                      <button type="button" class="reaction-pick" role="menuitem" (click)="toggle(row.msg.id, e)">{{ e }}</button>
+                    }
+                  </div>
+                </div>
               }
             </div>
           }

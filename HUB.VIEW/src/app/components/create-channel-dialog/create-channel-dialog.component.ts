@@ -1,5 +1,5 @@
 import {
-  ChangeDetectionStrategy, Component, inject, input, output, signal,
+  ChangeDetectionStrategy, Component, HostListener, inject, input, output, signal,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ChannelService } from '../../services/channel.service';
@@ -68,4 +68,11 @@ export class CreateChannelDialogComponent {
     if ((event.target as HTMLElement).classList.contains('dialog-backdrop'))
       this.close.emit();
   }
+
+  /** Escape closes the dialog, matching ConfirmDialogComponent. */
+  @HostListener('document:keydown.escape')
+  protected onEscape(): void {
+    this.close.emit();
+  }
+
 }
