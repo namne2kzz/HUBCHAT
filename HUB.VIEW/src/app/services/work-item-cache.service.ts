@@ -1,5 +1,5 @@
 import { inject, Injectable } from '@angular/core';
-import { Observable, map, of, shareReplay } from 'rxjs';
+import { Observable, map, shareReplay } from 'rxjs';
 import { DirectoryService } from './directory.service';
 import { WorkItemContext } from '../models/directory.model';
 

@@ -44,7 +44,7 @@ export class AvatarMenuComponent {
   readonly customStatusEmoji = input<string>('');
 
   /** Close the menu. */
-  readonly close = output<void>();
+  readonly closed = output<void>();
   /** Open Settings on its Status pane. */
   readonly setStatusRequested = output<void>();
   /** Open Settings on a named pane; the mobile "You" tab lists one row per group. */
@@ -73,14 +73,14 @@ export class AvatarMenuComponent {
   /** Opens the status dialog and closes the menu. */
   protected goToStatus(): void {
     this.setStatusRequested.emit();
-    this.close.emit();
+    this.closed.emit();
   }
 
   /**
    * Settings groups reachable from the mobile "You" tab (spec page 10, note 5). Hidden on
    * desktop, where the menu is a popover beside a rail and Settings has its own entry.
    */
-  protected readonly settingsGroups: ReadonlyArray<{ tab: SettingsTab; label: string }> = [
+  protected readonly settingsGroups: readonly { tab: SettingsTab; label: string }[] = [
     { tab: 'notifications', label: 'Notifications' },
     { tab: 'appearance',    label: 'Appearance' },
     { tab: 'time',          label: 'Time & date' },
@@ -90,12 +90,12 @@ export class AvatarMenuComponent {
   /** Opens Settings on one group and closes the menu. @param tab The pane to show. */
   protected goToSettings(tab: SettingsTab): void {
     this.settingsRequested.emit(tab);
-    this.close.emit();
+    this.closed.emit();
   }
 
   /** Esc closes, like every other overlay in the app. */
   @HostListener('document:keydown.escape')
-  protected onEscape(): void { this.close.emit(); }
+  protected onEscape(): void { this.closed.emit(); }
 
   /**
    * Moves focus between rows with the arrow keys, wrapping at both ends.
@@ -119,6 +119,6 @@ export class AvatarMenuComponent {
 
   /** Closes when the backdrop itself is clicked (spec note 1). @param e The click. */
   protected onBackdrop(e: MouseEvent): void {
-    if ((e.target as HTMLElement).classList.contains('am-backdrop')) this.close.emit();
+    if ((e.target as HTMLElement).classList.contains('am-backdrop')) this.closed.emit();
   }
 }

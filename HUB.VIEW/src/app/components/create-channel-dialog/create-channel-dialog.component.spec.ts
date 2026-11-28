@@ -91,7 +91,7 @@ describe('CreateChannelDialogComponent', () => {
     created = [];
     closed = 0;
     component.created.subscribe(c => created.push(c));
-    component.close.subscribe(() => closed++);
+    component.closed.subscribe(() => closed++);
 
     fixture.detectChanges();
   });

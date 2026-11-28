@@ -1,5 +1,5 @@
 import {
-  AfterViewInit, ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject,
+  ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject,
   Injector, OnDestroy, OnInit, signal, ViewChild,
 } from '@angular/core';
 import { catchError, debounceTime, distinctUntilChanged, map, of, Subject, switchMap, tap } from 'rxjs';
@@ -33,7 +33,7 @@ import { DatePipe, DOCUMENT } from '@angular/common';
   styleUrl: './channel-detail-page.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class ChannelDetailPageComponent implements OnInit, AfterViewInit, OnDestroy {
+export class ChannelDetailPageComponent implements OnInit, OnDestroy {
   /** Exposes the channel-type enum to the template (for the header icon). */
   protected readonly ChannelType = ChannelType;
   // protected: the welcome panel's CTAs call its dialog requests straight from the template.
@@ -121,6 +121,16 @@ export class ChannelDetailPageComponent implements OnInit, AfterViewInit, OnDest
   private readonly clockTick = signal(new Date());
 
   /** The DM partner's presence as a word, so the dot's colour is never the only signal. */
+  /**
+   * Dismisses the forward dialog when the overlay itself is clicked. Replaces a
+   * stopPropagation handler on the dialog, which the linter read (fairly) as an
+   * interactive element no keyboard user could reach.
+   * @param e The click.
+   */
+  protected onForwardBackdrop(e: MouseEvent): void {
+    if ((e.target as HTMLElement).classList.contains('fwd-overlay')) this.forwarding.set(null);
+  }
+
   protected partnerPresenceLabel(): string {
     const id = this.channel()?.otherUserId;
     switch (id ? this.presence.getStatus(id) : 'Offline') {
@@ -322,8 +332,6 @@ export class ChannelDetailPageComponent implements OnInit, AfterViewInit, OnDest
   channelId = '';
   private cursor: string | null = null;
   private typingTimer: ReturnType<typeof setTimeout> | null = null;
-
-  ngAfterViewInit(): void { /* ViewChild resolves here — no-op but required by interface. */ }
 
   ngOnInit(): void {
     // Subscribe to realtime ONCE — all filters read this.channelId at event time.
@@ -945,8 +953,9 @@ export class ChannelDetailPageComponent implements OnInit, AfterViewInit, OnDest
 
     // Any change to the newest message (load, send, realtime, catch-up) is a reason to re-check.
     effect(() => {
-      this.messages().at(-1)?.id;
-      this.canPost();
+      // Read, don't use: these register the effect's dependencies.
+      void this.messages().at(-1)?.id;
+      void this.canPost();
       this.readTrigger.next();
     }, { injector: this.injector });
   }

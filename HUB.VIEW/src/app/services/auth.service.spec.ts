@@ -3,7 +3,6 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { AuthService } from './auth.service';
 import { ConfigService } from '../core/services/config.service';
-import { StorageService } from '../core/services/storage.service';
 import { StorageKeys } from '../core/constants/storage-keys.constant';
 import { NavigationService } from '../core/services/navigation.service';
 
@@ -15,7 +14,6 @@ import { NavigationService } from '../core/services/navigation.service';
  */
 describe('AuthService', () => {
   let service: AuthService;
-  let storage: StorageService;
   let http: HttpTestingController;
   let navigation: jasmine.SpyObj<NavigationService>;
 
@@ -42,7 +40,6 @@ describe('AuthService', () => {
 
     localStorage.clear();
     service = TestBed.inject(AuthService);
-    storage = TestBed.inject(StorageService);
     http = TestBed.inject(HttpTestingController);
   });
 

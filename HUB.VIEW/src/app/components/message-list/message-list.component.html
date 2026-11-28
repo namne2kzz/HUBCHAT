@@ -20,10 +20,11 @@
 
     <!-- ── OTHERS (left) ──────────────────────────────────────────────── -->
     @if (!row.isOwn) {
+      <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events,@angular-eslint/template/interactive-supports-focus -- the row is not a control: its click only dismisses an open menu (Escape does the same), opening is long-press, and every action inside it is a real button -->
       <div class="bubble-row bubble-row-them animate-msg-in"
            [class.has-menu]="menuFor() === row.msg.id"
            (contextmenu)="onContextMenu($event, row.msg.id)"
-           (click)="onBubbleTap($event, row.msg.id)"
+           (click)="onBubbleTap($event)"
            (pointerdown)="onPressStart($event, row.msg.id)"
            (pointerup)="clearPress()"
            (pointercancel)="clearPress()"
@@ -89,10 +90,11 @@
 
     <!-- ── OWN (right) ────────────────────────────────────────────────── -->
     @if (row.isOwn) {
+      <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events,@angular-eslint/template/interactive-supports-focus -- the row is not a control: its click only dismisses an open menu (Escape does the same), opening is long-press, and every action inside it is a real button -->
       <div class="bubble-row bubble-row-me animate-msg-in"
            [class.has-menu]="menuFor() === row.msg.id"
            (contextmenu)="onContextMenu($event, row.msg.id)"
-           (click)="onBubbleTap($event, row.msg.id)"
+           (click)="onBubbleTap($event)"
            (pointerdown)="onPressStart($event, row.msg.id)"
            (pointerup)="clearPress()"
            (pointercancel)="clearPress()"

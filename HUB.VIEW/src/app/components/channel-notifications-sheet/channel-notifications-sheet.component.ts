@@ -41,7 +41,7 @@ export class ChannelNotificationsSheetComponent implements OnInit {
   readonly muted = input<boolean>(false);
 
   /** Emitted when the sheet should close. */
-  readonly close = output<void>();
+  readonly closed = output<void>();
   /** Emitted with the saved level + mute, so the parent can update its copy. */
   readonly saved = output<{ level: ChannelNotificationLevel; muted: boolean }>();
 
@@ -70,7 +70,7 @@ export class ChannelNotificationsSheetComponent implements OnInit {
 
   /** Esc closes the sheet, like every other overlay in the app. */
   @HostListener('document:keydown.escape')
-  protected onEscape(): void { this.close.emit(); }
+  protected onEscape(): void { this.closed.emit(); }
 
   /** Picks a level. @param value The level chosen. */
   protected pick(value: ChannelNotificationLevel): void { this.picked.set(value); }
@@ -80,7 +80,7 @@ export class ChannelNotificationsSheetComponent implements OnInit {
 
   /** Closes when the backdrop itself is clicked. @param e The click. */
   protected onBackdrop(e: MouseEvent): void {
-    if ((e.target as HTMLElement).classList.contains('cns-backdrop')) this.close.emit();
+    if ((e.target as HTMLElement).classList.contains('cns-backdrop')) this.closed.emit();
   }
 
   /** Saves the choice and closes. A failure leaves the sheet open so the change is not lost. */
@@ -97,7 +97,7 @@ export class ChannelNotificationsSheetComponent implements OnInit {
           this.saving.set(false);
           this.saved.emit({ level, muted });
           this.toast.show(`Notifications updated for #${this.channelName()}`);
-          this.close.emit();
+          this.closed.emit();
         },
         error: () => {
           this.saving.set(false);

@@ -19,7 +19,7 @@ export class GroupDmDialogComponent {
   /** True while the group is being opened (disables Create). */
   readonly creating = input(false);
 
-  readonly close  = output<void>();
+  readonly closed  = output<void>();
   /** Emits the selected member ids when the user confirms. */
   readonly create = output<string[]>();
 
@@ -45,6 +45,16 @@ export class GroupDmDialogComponent {
     return n >= this.MIN && n <= this.MAX && !this.creating();
   });
 
+  /**
+   * Closes when the overlay itself is clicked, not when a click bubbles up from the
+   * dialog. Replaces a stopPropagation handler on the dialog, which read to the linter
+   * (fairly) as an interactive element no keyboard user could reach.
+   * @param e The click.
+   */
+  protected onBackdrop(e: MouseEvent): void {
+    if ((e.target as HTMLElement).classList.contains('gdm-overlay')) this.closed.emit();
+  }
+
   protected onQuery(e: Event): void {
     this.query.set((e.target as HTMLInputElement).value);
   }
@@ -67,7 +77,7 @@ export class GroupDmDialogComponent {
   /** Escape closes the dialog, matching ConfirmDialogComponent. */
   @HostListener('document:keydown.escape')
   protected onEscape(): void {
-    this.close.emit();
+    this.closed.emit();
   }
 
 }

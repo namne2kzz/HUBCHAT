@@ -14,7 +14,7 @@ export type ThemeChoice = Theme | 'system';
 export type Accent = 'orange' | 'blue' | 'violet' | 'green' | 'rose';
 
 /** Accent options, in the order the Appearance pane lists them. */
-export const ACCENTS: ReadonlyArray<{ value: Accent; label: string; swatch: string }> = [
+export const ACCENTS: readonly { value: Accent; label: string; swatch: string }[] = [
   // The swatch is the light-mode solid, so the chip looks the same in either theme.
   { value: 'orange', label: 'Orange', swatch: '#FF6A1A' },
   { value: 'blue',   label: 'Blue',   swatch: '#1D4ED8' },

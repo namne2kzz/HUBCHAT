@@ -261,9 +261,8 @@ export class MessageListComponent {
    * Android long-press but iOS Safari never fires it on an ordinary element.
    *
    * @param e The tap.
-   * @param messageId Message tapped.
    */
-  protected onBubbleTap(e: Event, messageId: string): void {
+  protected onBubbleTap(e: Event): void {
     if (this.document.defaultView?.matchMedia('(hover: hover)').matches) return;
     const target = e.target as HTMLElement | null;
     // A tap on a link, a button or the toolbar itself means what it says.
@@ -339,6 +338,16 @@ export class MessageListComponent {
    * the cursor reached it.
    * @param target The clicked element.
    */
+  /**
+   * Closes the open … menu on Escape. Without this a keyboard user could open the menu (the
+   * toolbar buttons are reachable by Tab) but had no way to dismiss it — clicking away is a
+   * pointer-only route.
+   */
+  @HostListener('document:keydown.escape')
+  protected onEscape(): void {
+    if (this.menuFor() !== null) this.menuFor.set(null);
+  }
+
   @HostListener('document:click', ['$event.target'])
   protected onDocumentClick(target: EventTarget | null): void {
     // A tap that just opened the menu is the same click event reaching the document; consume

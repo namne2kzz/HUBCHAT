@@ -1,3 +1,4 @@
+<!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events,@angular-eslint/template/interactive-supports-focus -- backdrop: Escape is the keyboard route (handled in the component); a focusable backdrop is a dead tab stop -->
 <div class="dialog-backdrop" (click)="onBackdrop($event)">
   <div class="dialog-panel" role="dialog" aria-modal="true" aria-labelledby="create-ch-title">
 
@@ -6,7 +7,7 @@
       <h2 id="create-ch-title" class="dialog-title">
         {{ step() === 1 ? 'Create a channel' : 'Add members' }}
       </h2>
-      <button (click)="close.emit()" class="icon-btn" aria-label="Close">
+      <button (click)="closed.emit()" class="icon-btn" aria-label="Close">
         <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
           <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
         </svg>
@@ -52,7 +53,7 @@
               [attr.maxlength]="MAX_NAME_LEN"
               class="field-input name-input"
               autocomplete="off"
-              autofocus
+             
               [attr.aria-invalid]="duplicate() ? 'true' : null"
               [attr.aria-describedby]="duplicate() ? 'ch-name-dupe' : 'ch-name-hint'"
               (keydown.enter)="next()"
@@ -131,7 +132,7 @@
       <div class="dialog-footer dialog-footer-split">
         <p class="step-progress">Next: add members (optional)</p>
         <div class="footer-actions">
-          <button (click)="close.emit()" class="btn-secondary">Cancel</button>
+          <button (click)="closed.emit()" class="btn-secondary">Cancel</button>
           <button (click)="next()" class="btn-primary" [disabled]="!nameValid()">Next</button>
         </div>
       </div>

@@ -37,7 +37,7 @@ export class ThreadPanelComponent implements OnChanges {
   readonly canModerate   = input<boolean>(false);
   readonly channelName   = input<string>('');
 
-  readonly close = output<void>();
+  readonly closed = output<void>();
   /** Emits (parentId, replyCount) after a reply is posted, so the parent can update the thread summary. */
   readonly replyCountChanged = output<{ parentId: string; count: number }>();
 

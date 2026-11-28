@@ -82,8 +82,21 @@ jobs:
       - name: Build (docker)
         run: npm run build -- --configuration docker
 
+      # Lint before test: a lint failure is cheaper to read than a test failure, and this is
+      # the gate that keeps the rules from drifting back out.
+      - name: Lint
+        run: npm run lint
+
       - name: Test
         run: npm run test:ci
+
+      - name: Upload coverage
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-coverage
+          path: HUB.VIEW/coverage/
+          if-no-files-found: ignore
 
   docker-images:
     name: Docker images

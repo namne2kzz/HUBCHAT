@@ -47,7 +47,7 @@ export class CreateChannelDialogComponent {
   readonly created = output<ChannelDto>();
 
   /** Emits void when the dialog should be closed without creating. */
-  readonly close = output<void>();
+  readonly closed = output<void>();
 
   readonly ChannelType = ChannelType;
   readonly MAX_NAME_LEN = MAX_NAME_LEN;
@@ -259,12 +259,12 @@ export class CreateChannelDialogComponent {
   /** Closes the dialog when backdrop is clicked. @param event Mouse event. */
   protected onBackdrop(event: MouseEvent): void {
     if ((event.target as HTMLElement).classList.contains('dialog-backdrop'))
-      this.close.emit();
+      this.closed.emit();
   }
 
   /** Escape closes the dialog, matching ConfirmDialogComponent. */
   @HostListener('document:keydown.escape')
   protected onEscape(): void {
-    this.close.emit();
+    this.closed.emit();
   }
 }

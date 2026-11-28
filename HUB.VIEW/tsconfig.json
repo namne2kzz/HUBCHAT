@@ -4,6 +4,11 @@
     "outDir": "./dist/out-tsc",
     "strict": true,
     "noImplicitOverride": true,
+    // strict: true does not include these. Without them, members orphaned by a refactor
+    // compile cleanly — this session alone left behind a dead component and six unused
+    // methods that nothing flagged.
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
     "noPropertyAccessFromIndexSignature": true,
     "noImplicitReturns": true,
     "noFallthroughCasesInSwitch": true,

@@ -50,7 +50,7 @@ export class ChannelInfoPanelComponent implements OnInit, AfterViewInit {
   readonly currentUserId = input.required<string>();
   readonly initialTab    = input<InfoTab>('about');
 
-  readonly close             = output<void>();
+  readonly closed             = output<void>();
   readonly memberCountChanged = output<number>();
   /** Emitted after the topic is updated so the parent can refresh its channel copy. */
   readonly topicChanged = output<string>();
@@ -226,7 +226,7 @@ export class ChannelInfoPanelComponent implements OnInit, AfterViewInit {
   /** Jumps to a message and closes the panel, so the timeline is actually visible. */
   protected goTo(messageId: string): void {
     this.jumpTo.emit(messageId);
-    this.close.emit();
+    this.closed.emit();
   }
 
   /** Links shared in this channel, newest first (read from the loaded messages). */
@@ -345,7 +345,7 @@ export class ChannelInfoPanelComponent implements OnInit, AfterViewInit {
   /** Escape closes the dialog, matching ConfirmDialogComponent. */
   @HostListener('document:keydown.escape')
   protected onEscape(): void {
-    this.close.emit();
+    this.closed.emit();
   }
 
 }

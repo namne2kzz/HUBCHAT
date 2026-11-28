@@ -12,7 +12,7 @@ import {
 import { AppDropdownComponent } from '../app-dropdown/app-dropdown.component';
 import {
   addDaysUtc, fromDateInputUtc, joinDateTime, startOfDay, toDateInput, toDateInputUtc,
-  toDatetimeLocal, toTimeInput, normaliseTimeInput
+  toDatetimeLocal, normaliseTimeInput
 } from '../../utils/calendar-date.util';
 
 /**
@@ -56,7 +56,7 @@ export class EventDialogComponent implements OnInit {
   readonly deleted = output<string>();
 
   /** Emits when the dialog should close without saving. */
-  readonly close = output<void>();
+  readonly closed = output<void>();
 
   readonly colors = EVENT_COLORS;
   readonly colorLabels = EVENT_COLOR_LABELS;
@@ -328,13 +328,13 @@ export class EventDialogComponent implements OnInit {
 
   /** Closes the dialog when the backdrop is clicked. @param event Mouse event. */
   protected onBackdrop(event: MouseEvent): void {
-    if ((event.target as HTMLElement).classList.contains('dialog-backdrop')) this.close.emit();
+    if ((event.target as HTMLElement).classList.contains('dialog-backdrop')) this.closed.emit();
   }
 
   /** Escape closes the dialog, matching the other dialogs. */
   @HostListener('document:keydown.escape')
   protected onEscape(): void {
-    this.close.emit();
+    this.closed.emit();
   }
 
   /**

@@ -41,14 +41,14 @@ describe('AvatarMenuComponent', () => {
 
   it('closes on Escape', () => {
     let closed = 0;
-    component.close.subscribe(() => closed++);
+    component.closed.subscribe(() => closed++);
     inner().onEscape();
     expect(closed).toBe(1);
   });
 
   it('closes when the backdrop itself is clicked, but not the menu', () => {
     let closed = 0;
-    component.close.subscribe(() => closed++);
+    component.closed.subscribe(() => closed++);
 
     const backdrop = fixture.nativeElement.querySelector('.am-backdrop') as HTMLElement;
     backdrop.click();
@@ -116,7 +116,7 @@ describe('AvatarMenuComponent', () => {
     let asked = 0;
     let closed = 0;
     component.setStatusRequested.subscribe(() => asked++);
-    component.close.subscribe(() => closed++);
+    component.closed.subscribe(() => closed++);
 
     inner().goToStatus();
     expect(asked).toBe(1);
@@ -140,7 +140,7 @@ describe('AvatarMenuComponent', () => {
     const asked: string[] = [];
     let closed = 0;
     component.settingsRequested.subscribe(t => asked.push(t));
-    component.close.subscribe(() => closed++);
+    component.closed.subscribe(() => closed++);
 
     inner().goToSettings('appearance');
     expect(asked).toEqual(['appearance']);

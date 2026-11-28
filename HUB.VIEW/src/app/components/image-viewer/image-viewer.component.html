@@ -1,5 +1,6 @@
 @if (state(); as s) {
   <!-- data-backdrop marks the only surface a click on which dismisses: the image sits above it. -->
+  <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events -- backdrop: Escape is the keyboard route (handled in the component); a focusable backdrop is a dead tab stop -->
   <div class="iv-backdrop" data-backdrop role="dialog" aria-modal="true"
        [attr.aria-label]="current()?.name || 'Image'"
        (click)="onBackdrop($event)">

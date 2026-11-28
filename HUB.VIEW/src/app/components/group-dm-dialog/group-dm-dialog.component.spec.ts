@@ -85,7 +85,7 @@ describe('GroupDmDialogComponent', () => {
     // which is what three of these dialogs were missing.
     mount([user('a'), user('b')]);
     let closed = 0;
-    component.close.subscribe(() => closed++);
+    component.closed.subscribe(() => closed++);
 
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     fixture.detectChanges();

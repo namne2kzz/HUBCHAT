@@ -16,35 +16,35 @@ describe('EventDialogComponent', () => {
   let confirmDialog: jasmine.SpyObj<ConfirmDialogService>;
 
   /** Reaches the component's protected members, which the template uses but TypeScript hides from tests. */
-  type Internals = {
+  interface Internals {
     title: { set(v: string): void; (): string };
     notes: { set(v: string): void };
-    isAllDay: { (): boolean };
+    isAllDay: () => boolean;
     startDate: { set(v: string): void; (): string };
     endDate: { set(v: string): void; (): string };
     startLocal: { set(v: string): void; (): string };
     endLocal: { set(v: string): void; (): string };
     reminder: { set(v: number | null): void; (): number | null };
-    error: { (): string | null };
-    spanError: { (): string | null };
-    canSave: { (): boolean };
+    error: () => string | null;
+    spanError: () => string | null;
+    canSave: () => boolean;
     submit(): void;
     remove(): Promise<void>;
     onStartChange(v: string): void;
     onStartDateChange(v: string): void;
     toggleAllDay(allDay: boolean): void;
-    startDay: { (): string };
-    startTime: { (): string };
-    endDay: { (): string };
-    endTime: { (): string };
-    spansDays: { (): boolean };
-    startDayLabel: { (): string };
+    startDay: () => string;
+    startTime: () => string;
+    endDay: () => string;
+    endTime: () => string;
+    spansDays: () => boolean;
+    startDayLabel: () => string;
     onStartDayChange(v: string): void;
     onStartTimeChange(v: string): void;
     onEndDayChange(v: string): void;
     onEndTimeChange(v: string): void;
     onKeydown(e: KeyboardEvent): void;
-  };
+  }
 
   const existing: CalendarEventDto = {
     id: 'e1', workspaceId: 'w1', channelId: null, ownerId: 'u1',

@@ -10,7 +10,6 @@ import { AttachmentDto, AttachmentKind } from '../../models/message.model';
  */
 describe('AttachmentViewComponent', () => {
   let fixture: ComponentFixture<AttachmentViewComponent>;
-  let component: AttachmentViewComponent;
   let urls: jasmine.SpyObj<AttachmentUrlService>;
   let opened: string[];
 
@@ -31,7 +30,6 @@ describe('AttachmentViewComponent', () => {
 
   function mount(a: AttachmentDto): void {
     fixture = TestBed.createComponent(AttachmentViewComponent);
-    component = fixture.componentInstance;
     fixture.componentRef.setInput('attachment', a);
     fixture.detectChanges();
   }

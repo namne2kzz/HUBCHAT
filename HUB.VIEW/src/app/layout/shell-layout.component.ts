@@ -630,7 +630,7 @@ export class ShellLayoutComponent implements OnInit {
    * the segmented control (the 260px sidebar cannot hold "Do Not Disturb"), with `label` kept for the
    * tooltip and screen readers.
    */
-  protected readonly statusOptions: ReadonlyArray<{ value: UserStatus; label: string; short: string; dot: string }> = [
+  protected readonly statusOptions: readonly { value: UserStatus; label: string; short: string; dot: string }[] = [
     { value: 'Active',       label: 'Active',         short: 'Active', dot: 'presence-online' },
     { value: 'Away',         label: 'Away',           short: 'Away',   dot: 'presence-away' },
     { value: 'DoNotDisturb', label: 'Do Not Disturb', short: 'DND',    dot: 'presence-dnd' },

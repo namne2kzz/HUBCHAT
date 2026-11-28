@@ -1,8 +1,9 @@
-<div class="gdm-overlay" (click)="close.emit()">
-  <div class="gdm-dialog" (click)="$event.stopPropagation()">
+<!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events,@angular-eslint/template/interactive-supports-focus -- backdrop: Escape is the keyboard route (handled in the component); a focusable backdrop is a dead tab stop -->
+<div class="gdm-overlay" (click)="onBackdrop($event)">
+  <div class="gdm-dialog">
     <header class="gdm-head is-dialog-header">
       <span>New group message</span>
-      <button type="button" class="gdm-close" (click)="close.emit()" aria-label="Close">
+      <button type="button" class="gdm-close" (click)="closed.emit()" aria-label="Close">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
       </button>
     </header>
@@ -21,7 +22,7 @@
     }
 
     <input class="gdm-search" [value]="query()" (input)="onQuery($event)"
-           placeholder="Add people…" autofocus aria-label="Search people" />
+           placeholder="Add people…" aria-label="Search people" />
 
     <p class="gdm-hint">Pick {{ MIN }}–{{ MAX }} people ({{ selected().length }} selected).</p>
 
@@ -40,7 +41,7 @@
     </div>
 
     <footer class="gdm-foot">
-      <button type="button" class="gdm-cancel" (click)="close.emit()">Cancel</button>
+      <button type="button" class="gdm-cancel" (click)="closed.emit()">Cancel</button>
       <button type="button" class="gdm-create" (click)="submit()" [disabled]="!canCreate()">
         {{ creating() ? 'Creating…' : 'Create group' }}
       </button>

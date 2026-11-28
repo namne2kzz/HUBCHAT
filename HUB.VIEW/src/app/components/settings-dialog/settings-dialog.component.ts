@@ -24,7 +24,7 @@ export type SettingsTab = 'status' | 'notifications' | 'appearance' | 'time' | '
  * about: who you are, how the app behaves, and the app itself. A flat list of five gave no
  * clue that Status is personal while the rest are preferences.
  */
-const SETTINGS_TABS: ReadonlyArray<{ group: string; items: ReadonlyArray<{ id: SettingsTab; label: string }> }> = [
+const SETTINGS_TABS: readonly { group: string; items: readonly { id: SettingsTab; label: string }[] }[] = [
   { group: 'You',         items: [{ id: 'status', label: 'Status' }] },
   { group: 'Preferences', items: [
     { id: 'notifications', label: 'Notifications' },
@@ -38,7 +38,7 @@ const SETTINGS_TABS: ReadonlyArray<{ group: string; items: ReadonlyArray<{ id: S
 interface StatusPreset { emoji: string; text: string; /** minutes until auto-clear, or null */ clearAfterMin: number | null; }
 
 /** Quiet-hours day chips, in the order a week reads. `Date.getDay()` numbers. */
-const WEEKDAYS: ReadonlyArray<{ day: number; label: string; name: string }> = [
+const WEEKDAYS: readonly { day: number; label: string; name: string }[] = [
   { day: 1, label: 'M', name: 'Monday' },    { day: 2, label: 'T', name: 'Tuesday' },
   { day: 3, label: 'W', name: 'Wednesday' }, { day: 4, label: 'T', name: 'Thursday' },
   { day: 5, label: 'F', name: 'Friday' },    { day: 6, label: 'S', name: 'Saturday' },
@@ -46,7 +46,7 @@ const WEEKDAYS: ReadonlyArray<{ day: number; label: string; name: string }> = [
 ];
 
 /** Pause presets offered as chips, each showing when it would end. */
-const PAUSE_PRESETS: ReadonlyArray<{ id: MuteDuration; label: string }> = [
+const PAUSE_PRESETS: readonly { id: MuteDuration; label: string }[] = [
   { id: '30m',      label: '30 min' },
   { id: '1h',       label: '1 hour' },
   { id: '4h',       label: '4 hours' },
@@ -81,7 +81,7 @@ export class SettingsDialogComponent implements OnInit, AfterViewInit {
   private readonly presence   = inject(PresenceService);
   private readonly auth       = inject(AuthService);
 
-  readonly close = output<void>();
+  readonly closed = output<void>();
 
   /** The tabs shown in the left rail. */
   // ── Tab strip scrolling (mobile) ─────────────────────────────────────────
@@ -132,7 +132,7 @@ export class SettingsDialogComponent implements OnInit, AfterViewInit {
   protected readonly pausePresets = PAUSE_PRESETS;
 
   /** Text-size steps offered in Appearance, with the label each one carries. */
-  protected readonly textSizes: ReadonlyArray<{ value: TextSize; label: string }> = [
+  protected readonly textSizes: readonly { value: TextSize; label: string }[] = [
     { value: 14, label: 'Small' }, { value: 16, label: 'Default' }, { value: 18, label: 'Large' },
   ];
 
@@ -173,7 +173,7 @@ export class SettingsDialogComponent implements OnInit, AfterViewInit {
   /** A short palette of common status emojis; the input also accepts the OS picker. */
   protected readonly emojiPalette = ['💬', '📅', '🏠', '🍔', '🤒', '🌴', '🚌', '🎧', '🧠', '☕', '🔕', '✈️'];
 
-  protected readonly statusPresets: ReadonlyArray<StatusPreset> = [
+  protected readonly statusPresets: readonly StatusPreset[] = [
     { emoji: '📅', text: 'In a meeting',     clearAfterMin: 60 },
     { emoji: '🚌', text: 'Commuting',        clearAfterMin: 30 },
     { emoji: '🤒', text: 'Out sick',         clearAfterMin: null },
@@ -183,7 +183,7 @@ export class SettingsDialogComponent implements OnInit, AfterViewInit {
   ];
 
   /** Auto-clear choices; negative values are sentinels resolved by {@link resolveExpiry}. */
-  protected readonly clearOptions: ReadonlyArray<DropdownOption> = [
+  protected readonly clearOptions: readonly DropdownOption[] = [
     { label: "Don't clear", value: null },
     { label: '30 minutes',  value: 30 },
     { label: '1 hour',      value: 60 },
@@ -405,6 +405,6 @@ export class SettingsDialogComponent implements OnInit, AfterViewInit {
   /** Escape closes the dialog, matching every other dialog in the app. */
   @HostListener('document:keydown.escape')
   protected onEscape(): void {
-    this.close.emit();
+    this.closed.emit();
   }
 }

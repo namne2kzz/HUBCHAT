@@ -34,7 +34,7 @@ export class ChannelFilesPanelComponent implements OnInit {
   /** True when rendered inside the Details panel: no header, no border, no close button. */
   readonly embedded = input(false);
 
-  readonly close       = output<void>();
+  readonly closed       = output<void>();
   /** Emitted with a message id when the user clicks an item, so the page scrolls to it. */
   readonly jumpTo      = output<string>();
 

@@ -156,7 +156,16 @@
 
           @for (group of repoGroups(); track group.repo.repositoryId) {
             <div class="sub-section">
-              <div class="section-head repo-head" (click)="toggleRepo(group.repo.repositoryId)">
+              <!-- role=button + tabindex, not a real <button>: this header contains the
+                   "new channel" button, and nested buttons are invalid HTML. -->
+              <div class="section-head repo-head"
+                   role="button"
+                   tabindex="0"
+                   [attr.aria-expanded]="!isRepoCollapsed(group.repo.repositoryId)"
+                   [attr.aria-label]="'Toggle ' + group.repo.repositoryName"
+                   (click)="toggleRepo(group.repo.repositoryId)"
+                   (keydown.enter)="toggleRepo(group.repo.repositoryId)"
+                   (keydown.space)="$event.preventDefault(); toggleRepo(group.repo.repositoryId)">
                 <svg class="repo-caret" [class.is-collapsed]="isRepoCollapsed(group.repo.repositoryId)"
                      width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                      stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
@@ -371,7 +380,7 @@
     [workspaceId]="createChannelRepoId()"
     [hubName]="createChannelHubName()"
     (created)="onChannelCreated($event)"
-    (close)="createDialogOpen.set(false)" />
+    (closed)="createDialogOpen.set(false)" />
 }
 
 <!-- Account menu, anchored to the rail avatar (spec page 10). -->
@@ -385,12 +394,12 @@
     (setStatusRequested)="openSettingsOn('status')"
     (settingsRequested)="openSettingsOn($event)"
     (signOut)="logout()"
-    (close)="closeAvatarMenu()" />
+    (closed)="closeAvatarMenu()" />
 }
 
 <!-- Settings dialog (everything beyond presence + sign-out) -->
 @if (settingsDialogOpen()) {
-  <app-settings-dialog [initialTab]="settingsTab()" (close)="settingsDialogOpen.set(false)" />
+  <app-settings-dialog [initialTab]="settingsTab()" (closed)="settingsDialogOpen.set(false)" />
 }
 
 <!-- New group message dialog -->
@@ -399,7 +408,7 @@
     [members]="groupCandidates()"
     [creating]="creatingGroup()"
     (create)="createGroupDm($event)"
-    (close)="groupDmOpen.set(false)" />
+    (closed)="groupDmOpen.set(false)" />
 }
 
 <!-- App-wide confirm dialog (rendered on demand by ConfirmDialogService) -->

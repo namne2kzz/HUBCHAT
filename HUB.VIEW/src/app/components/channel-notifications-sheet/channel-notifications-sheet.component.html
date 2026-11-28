@@ -1,3 +1,4 @@
+<!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events,@angular-eslint/template/interactive-supports-focus -- backdrop: Escape is the keyboard route (handled in the component); a focusable backdrop is a dead tab stop -->
 <div class="cns-backdrop" (click)="onBackdrop($event)">
   <div class="cns-sheet" role="dialog" aria-modal="true" aria-labelledby="cns-title">
 
@@ -6,7 +7,7 @@
         <span class="cns-eyebrow">Notifications</span>
         <h2 id="cns-title" class="cns-title">#{{ channelName() }}</h2>
       </div>
-      <button type="button" class="icon-btn" (click)="close.emit()" aria-label="Close">
+      <button type="button" class="icon-btn" (click)="closed.emit()" aria-label="Close">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
       </button>
     </header>
@@ -47,7 +48,7 @@
     </div>
 
     <footer class="cns-foot">
-      <button type="button" class="btn-secondary" (click)="close.emit()">Cancel</button>
+      <button type="button" class="btn-secondary" (click)="closed.emit()">Cancel</button>
       <button type="button" class="btn-primary" (click)="save()" [disabled]="saving()">
         {{ saving() ? 'Saving…' : 'Save' }}
       </button>

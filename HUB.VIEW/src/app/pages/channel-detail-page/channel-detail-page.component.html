@@ -133,7 +133,7 @@
           (keydown)="onSearchKeydown($event)"
           placeholder="Search in {{ channelTitle() }}…"
           class="channel-search-input"
-          autofocus />
+          />
         @if (searchQuery()) {
           <span class="channel-search-count">
             {{ searchResults().length }} result{{ searchResults().length !== 1 ? 's' : '' }}
@@ -303,7 +303,7 @@
         [canPost]="canPost()"
         [canModerate]="canModerate()"
         [channelName]="channelTitle()"
-        (close)="threadRoot.set(null)"
+        (closed)="threadRoot.set(null)"
         (replyCountChanged)="onReplyCountChanged($event)" />
     }
 
@@ -322,7 +322,7 @@
       [messages]="messages()"
       (jumpTo)="jumpToAttachment($event)"
       (togglePin)="onTogglePin($event)"
-      (close)="infoOpen.set(false)"
+      (closed)="infoOpen.set(false)"
       (memberCountChanged)="onMemberCount($event)"
       (topicChanged)="onTopicChanged($event)"
       (left)="onChannelLeft()"
@@ -336,8 +336,9 @@
 
   <!-- ── Forward dialog ────────────────────────────────────────────────────── -->
   @if (forwarding(); as src) {
-    <div class="fwd-overlay" (click)="forwarding.set(null)">
-      <div class="fwd-dialog" (click)="$event.stopPropagation()">
+    <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events,@angular-eslint/template/interactive-supports-focus -- backdrop: Escape is the keyboard route (handled in the component); a focusable backdrop is a dead tab stop -->
+    <div class="fwd-overlay" (click)="onForwardBackdrop($event)">
+      <div class="fwd-dialog">
         <header class="fwd-header">
           <span>Forward message</span>
           <button type="button" class="fwd-close" (click)="forwarding.set(null)" aria-label="Close">

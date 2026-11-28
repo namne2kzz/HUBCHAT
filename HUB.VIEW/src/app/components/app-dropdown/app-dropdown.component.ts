@@ -68,7 +68,7 @@ export class AppDropdownComponent {
 
   /** Opens or closes the list. */
   protected toggle(): void {
-    this.open() ? this.close() : this.openList();
+    if (this.open()) { this.close(); } else { this.openList(); }
   }
 
   /** Opens the list, parked on the current selection. */

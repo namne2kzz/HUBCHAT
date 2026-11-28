@@ -27,7 +27,7 @@ RUN --mount=type=cache,target=/root/.nuget/packages,sharing=locked \
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final
 WORKDIR /app
 # Npgsql needs Kerberos (GSSAPI) at connection time — missing in the slim aspnet image.
-RUN apt-get update && apt-get install -y --no-install-recommends libgssapi-krb5-2 \
+RUN apt-get update && apt-get install -y --no-install-recommends libgssapi-krb5-2 curl \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=build /app .
 ENV ASPNETCORE_HTTP_PORTS=8080

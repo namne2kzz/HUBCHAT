@@ -1,4 +1,5 @@
-<div class="info-backdrop" (click)="close.emit()"></div>
+<!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events,@angular-eslint/template/interactive-supports-focus -- backdrop: Escape is the keyboard route (handled in the component); a focusable backdrop is a dead tab stop -->
+<div class="info-backdrop" (click)="closed.emit()"></div>
 
 <div class="info-modal" role="dialog" aria-modal="true">
 
@@ -8,7 +9,7 @@
       <span class="info-hash">{{ isDm ? '@' : '#' }}</span>
       <span class="truncate">{{ channel().name }}</span>
     </div>
-    <button class="info-close" (click)="close.emit()" title="Close" aria-label="Close">
+    <button class="info-close" (click)="closed.emit()" title="Close" aria-label="Close">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
     </button>
   </div>
@@ -111,7 +112,7 @@
           </div>
           @if (editingTopic()) {
             <input class="info-input" [value]="topicDraft()" (input)="onTopicInput($event)"
-                   placeholder="Add a topic" autofocus />
+                   placeholder="Add a topic" />
             <div class="info-edit-actions">
               <button class="info-btn-ghost" (click)="editingTopic.set(false)">Cancel</button>
               <button class="info-btn" (click)="saveTopic()" [disabled]="savingTopic()">
@@ -244,5 +245,5 @@
     [level]="myNotificationLevel()"
     [muted]="myMuted()"
     (saved)="onNotificationsSaved($event)"
-    (close)="notifSheetOpen.set(false)" />
+    (closed)="notifSheetOpen.set(false)" />
 }

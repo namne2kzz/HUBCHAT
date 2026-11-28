@@ -45,7 +45,7 @@ describe('SettingsDialogComponent', () => {
   it('closes on Escape', () => {
     // Real keydown, not a call to the handler: the point is the @HostListener binding.
     let closed = 0;
-    component.close.subscribe(() => closed++);
+    component.closed.subscribe(() => closed++);
 
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     fixture.detectChanges();
@@ -55,7 +55,7 @@ describe('SettingsDialogComponent', () => {
 
   it('closes when the backdrop is clicked', () => {
     let closed = 0;
-    component.close.subscribe(() => closed++);
+    component.closed.subscribe(() => closed++);
 
     (fixture.nativeElement.querySelector('.sd-backdrop') as HTMLElement).click();
     fixture.detectChanges();

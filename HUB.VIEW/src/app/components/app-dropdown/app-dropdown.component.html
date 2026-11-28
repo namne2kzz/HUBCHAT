@@ -21,6 +21,7 @@
       [style.maxHeight.px]="pos().maxHeight"
       [style.top.px]="pos().top" [style.bottom.px]="pos().bottom">
     @for (opt of options(); track opt.label; let i = $index) {
+      <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events,@angular-eslint/template/interactive-supports-focus -- listbox option: keyboard is handled on the trigger via aria-activedescendant; options are not tab stops -->
       <li class="dd-option"
           [id]="listId + '-opt-' + i"
           role="option"

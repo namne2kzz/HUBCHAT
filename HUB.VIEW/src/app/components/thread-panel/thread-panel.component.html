@@ -5,7 +5,7 @@
       <span>Thread</span>
       @if (replyCount() > 0) { <span class="thread-sub">· {{ replyCount() }} {{ replyCount() === 1 ? 'reply' : 'replies' }}</span> }
     </div>
-    <button type="button" class="thread-close" (click)="close.emit()" title="Close thread" aria-label="Close thread">
+    <button type="button" class="thread-close" (click)="closed.emit()" title="Close thread" aria-label="Close thread">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
     </button>
   </header>

@@ -49,11 +49,18 @@
         <div class="cal-grid">
           @for (day of days(); track day.date.getTime()) {
             <!-- Clicking the empty part of a cell quick-creates on that day. -->
+            <!-- role=button + tabindex rather than a real <button>: this cell contains the
+                 day's event buttons, and nesting a button inside a button is invalid HTML. -->
             <div class="cal-cell"
                  [class.is-other-month]="!day.inCurrentMonth"
                  [class.is-weekend]="isWeekend(day.date)"
                  [class.is-today]="day.isToday"
-                 (click)="openCreate(day.date)">
+                 role="button"
+                 tabindex="0"
+                 [attr.aria-label]="'Create an event on ' + (day.date | date:'fullDate')"
+                 (click)="openCreate(day.date)"
+                 (keydown.enter)="openCreate(day.date)"
+                 (keydown.space)="$event.preventDefault(); openCreate(day.date)">
 
               <div class="cal-cell-head">
                 <span class="cal-daynum">{{ day.date | date:'d' }}</span>
@@ -140,6 +147,10 @@
 
                 @for (slot of hours; track slot.hour) {
                   <div class="cal-slot" (click)="createAt(col.day.date, slot.hour)"
+                       role="button"
+                       tabindex="0"
+                       (keydown.enter)="createAt(col.day.date, slot.hour)"
+                       (keydown.space)="$event.preventDefault(); createAt(col.day.date, slot.hour)"
                        [attr.aria-label]="'Create an event at ' + slot.label"></div>
                 }
 
@@ -190,6 +201,7 @@
 
 <!-- ── Quick-view popover (desktop) / bottom sheet (phone) ──────────────────── -->
 @if (preview(); as e) {
+  <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events,@angular-eslint/template/interactive-supports-focus -- backdrop: Escape is the keyboard route (handled in the component); a focusable backdrop is a dead tab stop -->
   <div class="preview-backdrop" (click)="closePreview()"></div>
   <div class="preview" role="dialog" aria-modal="true" [attr.aria-label]="e.title">
     <div class="preview-head">
@@ -223,5 +235,5 @@
     [defaultDate]="newEventDate()"
     (saved)="onSaved()"
     (deleted)="onDeleted()"
-    (close)="closeDialog()" />
+    (closed)="closeDialog()" />
 }

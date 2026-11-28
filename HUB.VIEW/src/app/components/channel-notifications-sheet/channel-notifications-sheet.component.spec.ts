@@ -81,7 +81,7 @@ describe('ChannelNotificationsSheetComponent', () => {
     const saved: { level: ChannelNotificationLevel; muted: boolean }[] = [];
     let closed = 0;
     component.saved.subscribe(v => saved.push(v));
-    component.close.subscribe(() => closed++);
+    component.closed.subscribe(() => closed++);
 
     inner().picked.set(ChannelNotificationLevel.AllMessages);
     inner().save();
@@ -94,7 +94,7 @@ describe('ChannelNotificationsSheetComponent', () => {
   it('stays open when the save fails, so the choice is not lost', () => {
     fixture.detectChanges();
     let closed = 0;
-    component.close.subscribe(() => closed++);
+    component.closed.subscribe(() => closed++);
 
     inner().picked.set(ChannelNotificationLevel.Nothing);
     inner().save();

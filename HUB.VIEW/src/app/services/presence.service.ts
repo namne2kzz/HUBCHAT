@@ -72,7 +72,7 @@ export class PresenceService {
 
     const params = new HttpParams().set('userIds', unique.join(','));
     return this.http
-      .get<Array<CustomStatus & { userId: string }>>(`${this.config.apiBaseUrl}/presence/custom`,
+      .get<(CustomStatus & { userId: string })[]>(`${this.config.apiBaseUrl}/presence/custom`,
         { params, context: skipErrorToast() })
       .pipe(
         tap(rows => {
@@ -117,7 +117,7 @@ export class PresenceService {
 
     const params = new HttpParams().set('userIds', unique.join(','));
     return this.http
-      .get<Array<{ userId: string; status: string }>>(`${this.config.apiBaseUrl}/presence`, { params })
+      .get<{ userId: string; status: string }[]>(`${this.config.apiBaseUrl}/presence`, { params })
       .pipe(
         tap(rows => {
           const patch: Record<string, PresenceStatus> = {};
