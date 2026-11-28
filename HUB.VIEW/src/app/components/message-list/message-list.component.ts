@@ -3,12 +3,13 @@ import {
   inject, input, output, signal, untracked,
 } from '@angular/core';
 import { DatePipe, DOCUMENT, NgTemplateOutlet } from '@angular/common';
-import { MessageDto, ReactionGroup, ReactionToggle } from '../../models/message.model';
+import { AttachmentDto, AttachmentKind, MessageDto, ReactionGroup, ReactionToggle } from '../../models/message.model';
 import { MESSAGE_EDIT_WINDOW_MS } from '../../utils/message-edit.util';
 import { DirectoryUser } from '../../models/directory.model';
 import { MentionLabel, renderMarkdown } from '../../utils/markdown.util';
 import { groupReactions } from '../../utils/reaction.util';
 import { ConfirmDialogService } from '../../services/confirm-dialog.service';
+import { ToastService } from '../../core/services/toast.service';
 import { PresenceService } from '../../services/presence.service';
 import { ConfigService } from '../../core/services/config.service';
 import { AttachmentViewComponent } from '../attachment-view/attachment-view.component';
@@ -45,6 +46,10 @@ interface MessageRow {
   html: string;
   /** DASHBOARD work-item keys linked in the body, to unfurl as preview cards; empty when none. */
   workItemKeys: string[];
+  /** Delivery state of the viewer's own not-yet-acked message; null once the server has it. */
+  sendState: 'sending' | 'queued' | 'failed' | null;
+  /** True when this is the first message the viewer has not read — draws the "New" divider above it. */
+  isFirstUnread: boolean;
 }
 
 /**
@@ -52,6 +57,15 @@ interface MessageRow {
  * Own messages appear on the right (accent bubble); others on the left (surface bubble + avatar).
  * Consecutive messages from the same author within 5 minutes are visually grouped.
  */
+/** How long a touch must be held to open the message menu. */
+const LONG_PRESS_MS = 450;
+
+/** How far a finger may drift during a long-press before it counts as a scroll. */
+const PRESS_SLOP = 10;
+
+/** How long the post-long-press click guard stays armed. */
+const TAP_GUARD_MS = 300;
+
 @Component({
   selector: 'app-message-list',
   standalone: true,
@@ -63,6 +77,7 @@ interface MessageRow {
 export class MessageListComponent {
   private readonly document = inject(DOCUMENT);
   private readonly confirmDialog = inject(ConfirmDialogService);
+  private readonly toast         = inject(ToastService);
   private readonly presence = inject(PresenceService);
   private readonly config   = inject(ConfigService);
   private readonly host     = inject(ElementRef<HTMLElement>);
@@ -110,6 +125,17 @@ export class MessageListComponent {
     }
   }
 
+  /**
+   * Scrolls to the first unread message when there is one, otherwise to the newest — what the
+   * "↓ N new" button does: it should land on where reading resumes, not past it.
+   */
+  protected jumpToNew(): void {
+    const i = this.firstUnreadIndex();
+    const id = i < 0 ? null : this.messages()[i]?.id;
+    if (id) this.scrollToMessage(id);
+    else this.scrollToBottom();
+  }
+
   /** Scrolls the list to the newest message. */
   protected scrollToBottom(): void {
     const el = this.host.nativeElement;
@@ -134,6 +160,12 @@ export class MessageListComponent {
    */
   readonly seenAtMs = input<number>(0);
 
+  /**
+   * The viewer's own read point in ms — the first message from someone else after it gets the "New"
+   * divider, and anything after it counts toward the "N new" jump button. 0 disables both.
+   */
+  readonly lastReadAtMs = input<number>(0);
+
   /** Whether the viewer may react (channel members only — the API refuses non-members). */
   readonly canReact = input<boolean>(false);
   /** Whether the viewer may moderate (delete anyone's message) — Owner/Admin or ManageChannels. */
@@ -157,6 +189,10 @@ export class MessageListComponent {
   readonly forwardMessage = output<string>();
   /** Emits { messageId, pin } when the viewer pins/unpins a message. */
   readonly togglePin = output<{ messageId: string; pin: boolean }>();
+  /** Emits the pending row's id when the viewer retries a message that failed to send. */
+  readonly retrySend = output<string>();
+  /** Emits the pending row's id when the viewer discards a message that failed to send. */
+  readonly discardSend = output<string>();
 
   /** Id of the message being edited inline; null when none. */
   protected readonly editingId = signal<string | null>(null);
@@ -185,6 +221,118 @@ export class MessageListComponent {
   }
 
   /**
+   * R replies to, and E edits, the message whose menu is open — the shortcuts the menu advertises.
+   * Only while a menu is open, so typing in the composer is never intercepted.
+   * @param e The key event.
+   */
+  @HostListener('document:keydown', ['$event'])
+  protected onMenuShortcut(e: KeyboardEvent): void {
+    const id = this.menuFor();
+    if (!id || e.ctrlKey || e.metaKey || e.altKey) return;
+    const row = this.rows().find(r => r.msg.id === id);
+    if (!row) return;
+
+    const key = e.key.toLowerCase();
+    if (key === 'r') { e.preventDefault(); this.pickReply(id); }
+    else if (key === 't') { e.preventDefault(); this.pickThread(id); }
+    else if (key === 'e' && row.canEdit) { e.preventDefault(); this.startEdit(row); }
+    else if (e.key === 'Escape') { e.preventDefault(); this.menuFor.set(null); }
+  }
+
+  /**
+   * Right-click anywhere on a message opens the same menu as the ⋯ button (spec page 15, note 2).
+   * Ignored over a link or a selection, where the browser's own menu is what the user wants.
+   * @param e The context-menu event.
+   * @param messageId Message right-clicked.
+   */
+  protected onContextMenu(e: MouseEvent, messageId: string): void {
+    const target = e.target as HTMLElement | null;
+    if (target?.closest('a')) return;
+    if (this.document.getSelection()?.toString()) return;
+    e.preventDefault();
+    this.menuFor.set(messageId);
+  }
+
+  /**
+   * Opens the same menu on a tap, for devices with no hover (spec page 18).
+   *
+   * Without this the toolbar — and so react, reply, thread, edit, delete and pin — was
+   * unreachable on a phone: `:hover` was the only thing that revealed it. `contextmenu` covers
+   * Android long-press but iOS Safari never fires it on an ordinary element.
+   *
+   * @param e The tap.
+   * @param messageId Message tapped.
+   */
+  protected onBubbleTap(e: Event, messageId: string): void {
+    if (this.document.defaultView?.matchMedia('(hover: hover)').matches) return;
+    const target = e.target as HTMLElement | null;
+    // A tap on a link, a button or the toolbar itself means what it says.
+    if (target?.closest('a, button')) return;
+    if (this.document.getSelection()?.toString()) return;
+    // A plain tap closes an open menu but never opens one — opening is long-press, so that a
+    // tap on a message stays a tap.
+    if (this.menuFor() === null) return;
+    this.tapHandled = true;
+    this.menuFor.set(null);
+  }
+
+  /** Set by {@link onBubbleTap} so the document-click handler lets that click through. */
+  private tapHandled = false;
+
+  /** Pending long-press timer, cleared if the finger moves or lifts first. */
+  private pressTimer: ReturnType<typeof setTimeout> | null = null;
+
+  /**
+   * Starts the long-press that opens the … menu on touch — the gesture a phone user expects,
+   * where showing the toolbar on every message at once just made the thread look busy.
+   * @param e The pointer-down.
+   * @param messageId Message pressed.
+   */
+  protected onPressStart(e: PointerEvent, messageId: string): void {
+    if (e.pointerType === 'mouse') return;
+    const target = e.target as HTMLElement | null;
+    if (target?.closest('a, button')) return;
+
+    this.clearPress();
+    // Remember where the finger landed: a scroll starts as a press, so the press is only
+    // cancelled once the finger has actually travelled, not on the first stray move event.
+    this.pressOrigin = { x: e.clientX, y: e.clientY };
+    this.pressTimer = setTimeout(() => {
+      this.pressTimer = null;
+      if (this.document.getSelection()?.toString()) return;
+      // Consumed by the document-click handler, which otherwise sees the tap that ends this
+      // press and closes the menu immediately. Cleared on a timer rather than by that click,
+      // because a long-press does not always produce one — and a stuck flag then swallowed
+      // the NEXT tap anywhere on the page, leaving the menu impossible to dismiss.
+      this.tapHandled = true;
+      setTimeout(() => { this.tapHandled = false; }, TAP_GUARD_MS);
+      this.menuFor.set(messageId);
+      // Confirms the press landed, on the devices that support it.
+      this.document.defaultView?.navigator?.vibrate?.(10);
+    }, LONG_PRESS_MS);
+  }
+
+  /** Cancels a pending long-press: a lift or a cancel is not a press. */
+  protected clearPress(): void {
+    if (this.pressTimer !== null) { clearTimeout(this.pressTimer); this.pressTimer = null; }
+    this.pressOrigin = null;
+  }
+
+  /**
+   * Cancels the press once the finger has moved far enough to be a scroll rather than a hold.
+   * @param e The pointer-move.
+   */
+  protected onPressMove(e: PointerEvent): void {
+    if (this.pressTimer === null || !this.pressOrigin) return;
+    const dx = Math.abs(e.clientX - this.pressOrigin.x);
+    const dy = Math.abs(e.clientY - this.pressOrigin.y);
+    if (dx > PRESS_SLOP || dy > PRESS_SLOP) this.clearPress();
+  }
+
+  /** Where the finger landed, so {@link onPressMove} can measure how far it has travelled. */
+  private pressOrigin: { x: number; y: number } | null = null;
+
+  /**
    * Closes the open … menu when the user clicks outside the message toolbar.
    * Click-outside (not mouseleave) is deliberate: the menu sits a few px below the floating toolbar,
    * and closing on mouseleave made the gap between them impossible to cross — the menu vanished before
@@ -193,6 +341,9 @@ export class MessageListComponent {
    */
   @HostListener('document:click', ['$event.target'])
   protected onDocumentClick(target: EventTarget | null): void {
+    // A tap that just opened the menu is the same click event reaching the document; consume
+    // the flag and leave the menu alone, or it would open and close in one gesture.
+    if (this.tapHandled) { this.tapHandled = false; return; }
     if (this.menuFor() === null) return;
     const el = target as HTMLElement | null;
     if (el?.closest('.msg-toolbar')) return; // click inside the toolbar/menu — leave it open
@@ -201,6 +352,9 @@ export class MessageListComponent {
 
   /** Picks "Reply" from the menu. @param messageId Message to quote. */
   protected pickReply(messageId: string): void { this.menuFor.set(null); this.replyToMessage.emit(messageId); }
+
+  /** Opens the thread panel for a message, starting one if it has no replies yet. @param messageId Root message. */
+  protected pickThread(messageId: string): void { this.menuFor.set(null); this.openThread.emit(messageId); }
 
   /** Picks "Forward" from the menu. @param messageId Message to forward. */
   protected pickForward(messageId: string): void { this.menuFor.set(null); this.forwardMessage.emit(messageId); }
@@ -248,24 +402,70 @@ export class MessageListComponent {
   /** Confirms then emits a delete. @param messageId Message id. */
   protected async confirmDelete(messageId: string): Promise<void> {
     this.menuFor.set(null);
-    const ok = await this.confirmDialog.confirm({
-      title: 'Delete message?',
-      description: 'This message will be removed for everyone in the channel. This cannot be undone.',
-      confirmText: 'Delete',
-      tone: 'danger',
+
+    // Touch gets the confirm dialog (spec page 18: Delete sits far from Cancel, out of thumb reach);
+    // a pointer gets the undo toast instead, which is faster and still reversible.
+    const needsDialog = this.document.defaultView?.matchMedia('(pointer: coarse)').matches ?? false;
+    if (needsDialog) {
+      const ok = await this.confirmDialog.confirm({
+        title: 'Delete this message?',
+        description: 'It will be removed for everyone in the channel. You have 5 seconds to undo.',
+        confirmText: 'Delete',
+        tone: 'danger',
+      });
+      if (ok) this.deleteMessage.emit(messageId);
+      return;
+    }
+
+    // Hide it at once so the delete feels immediate, and only tell the server if the undo lapses.
+    this.pendingDeletes.update(set => new Set(set).add(messageId));
+    let undone = false;
+    this.toast.show('Message deleted', 'Undo', () => {
+      undone = true;
+      this.pendingDeletes.update(set => { const next = new Set(set); next.delete(messageId); return next; });
     });
-    if (ok) this.deleteMessage.emit(messageId);
+    setTimeout(() => {
+      if (undone) return;
+      this.pendingDeletes.update(set => { const next = new Set(set); next.delete(messageId); return next; });
+      this.deleteMessage.emit(messageId);
+    }, ToastService.DurationMs);
   }
+
+  /** Ids hidden while their undo window is open — they are not deleted server-side yet. */
+  private readonly pendingDeletes = signal<ReadonlySet<string>>(new Set());
 
   /** Tooltip listing who reacted, e.g. "Alice, Bob". @param g Reaction group. */
   protected reactorNames(g: ReactionGroup): string {
     return g.userIds.map(id => this.authors()[id]?.name ?? 'Someone').join(', ');
   }
 
+  /**
+   * Index of the first message the viewer has not read — where the "New" divider goes. -1 when the
+   * channel is fully read, or when the unread run starts at the very first loaded message (a divider
+   * pinned to the top of the history is noise, not a reading cue).
+   */
+  private readonly firstUnreadIndex = computed(() => {
+    const at = this.lastReadAtMs();
+    if (!at) return -1;
+    const me = this.currentUserId();
+    const i = this.messages().findIndex(
+      m => m.authorId !== me && !m.sendState && Date.parse(m.createdAt) > at,
+    );
+    return i > 0 ? i : -1;
+  });
+
+  /** How many unread messages sit below the fold — the count on the "↓ N new" button. */
+  protected readonly newCount = computed(() => {
+    const i = this.firstUnreadIndex();
+    return i < 0 ? 0 : this.messages().length - i;
+  });
+
   /** Computed rows with grouping metadata. */
   readonly rows = computed<MessageRow[]>(() => {
-    const list = this.messages();
+    const hidden = this.pendingDeletes();
+    const list = hidden.size ? this.messages().filter(m => !hidden.has(m.id)) : this.messages();
     const me   = this.currentUserId();
+    const firstUnread = this.firstUnreadIndex();
     return list.map((msg, i) => {
       const prev = list[i - 1];
       const next = list[i + 1];
@@ -288,14 +488,18 @@ export class MessageListComponent {
       const isDeleted  = !!msg.isDeleted;
       // Mirror the server: author may edit/delete within 24h; a moderator may delete anything, anytime.
       const inWindow   = Date.now() - new Date(msg.createdAt).getTime() <= MESSAGE_EDIT_WINDOW_MS;
-      const canEdit    = !isDeleted && isOwn && inWindow;
-      const canDelete  = !isDeleted && ((isOwn && inWindow) || this.canModerate());
+      // A not-yet-acked message has no server id: editing or deleting it would 404.
+      const unsent     = !!msg.sendState;
+      const canEdit    = !isDeleted && !unsent && isOwn && inWindow;
+      const canDelete  = !isDeleted && !unsent && ((isOwn && inWindow) || this.canModerate());
       const html       = isDeleted ? '' : renderMarkdown(msg.body, this.mentionLabels(msg));
       const quoted     = msg.replyToId ? (this.messagesById()[msg.replyToId] ?? null) : null;
       const forwarded  = !!msg.forwardedFromId;
       const isPinned   = !!msg.isPinned;
       const workItemKeys = isDeleted ? [] : extractWorkItemKeys(msg.body, this.config.dashboardUrl);
-      return { msg, showHeader, isOwn, isContinued, dateLabel, mentionsMe, reactions, isDeleted, canEdit, canDelete, quoted, forwarded, isPinned, html, workItemKeys };
+      const sendState    = msg.sendState ?? null;
+      const isFirstUnread = i === firstUnread;
+      return { msg, showHeader, isOwn, isContinued, dateLabel, mentionsMe, reactions, isDeleted, canEdit, canDelete, quoted, forwarded, isPinned, html, workItemKeys, sendState, isFirstUnread };
     });
   });
 
@@ -367,5 +571,14 @@ export class MessageListComponent {
     this.document
       .getElementById('msg-' + id)
       ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+
+  /**
+   * The image attachments of one message, so the viewer can page between them.
+   * @param msg The message.
+   * @returns Its images in order; empty when it has none.
+   */
+  protected imagesOf(msg: MessageDto): AttachmentDto[] {
+    return msg.attachments?.filter(a => a.kind === AttachmentKind.Image) ?? [];
   }
 }

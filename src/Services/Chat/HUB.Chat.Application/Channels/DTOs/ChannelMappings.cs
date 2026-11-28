@@ -29,7 +29,8 @@ public static class ChannelMappings
             IsMember: member is not null,
             OtherUserId: otherUserId ?? OtherParticipant(c, actingUserId),
             MyRole: member?.Role,
-            GroupMemberIds: c.Type == ChannelType.GroupDm ? [.. c.Members.Select(m => m.UserId)] : null);
+            GroupMemberIds: c.Type == ChannelType.GroupDm ? [.. c.Members.Select(m => m.UserId)] : null,
+            CreatedBy: c.CreatedBy);
     }
 
     /// <summary>For a DM or group DM, the first member who is not the acting user; null for other channels.</summary>
@@ -42,5 +43,5 @@ public static class ChannelMappings
     /// <param name="m">The membership.</param>
     /// <returns>The member DTO.</returns>
     public static ChannelMemberDto ToMemberDto(this ChannelMember m) =>
-        new(m.UserId, m.Role, m.Muted, m.JoinedAt, m.LastReadAt);
+        new(m.UserId, m.Role, m.Muted, m.JoinedAt, m.LastReadAt, m.NotificationLevel, m.MutedUntil);
 }

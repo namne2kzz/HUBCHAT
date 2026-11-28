@@ -32,4 +32,9 @@ public sealed record ChannelDto(
     /// For a group DM: every member's user id, so the client can name the group from its people.
     /// Empty for other channel kinds (they are named by <c>Name</c> or <c>OtherUserId</c>).
     /// </summary>
-    IReadOnlyList<Guid>? GroupMemberIds = null);
+    IReadOnlyList<Guid>? GroupMemberIds = null,
+    /// <summary>
+    /// The user who created the channel. Sent as an id, not a name: names live in the Directory
+    /// service, and the client already resolves ids for members and DMs.
+    /// </summary>
+    Guid? CreatedBy = null);

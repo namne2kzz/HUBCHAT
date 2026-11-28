@@ -1,0 +1,11 @@
+<!-- role=status: a toast is an announcement, not a focus trap — it must never steal focus. -->
+<div class="toast-host" role="status" aria-live="polite">
+  @for (t of toasts(); track t.id) {
+    <div class="toast">
+      <span class="toast-text">{{ t.text }}</span>
+      @if (t.actionLabel) {
+        <button type="button" class="toast-action" (click)="act(t.id)">{{ t.actionLabel }}</button>
+      }
+    </div>
+  }
+</div>

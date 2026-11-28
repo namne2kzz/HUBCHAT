@@ -88,4 +88,114 @@ describe('UserSettingsService notifications', () => {
       expect(service.shouldSurfaceNotification(false)).toBeFalse(); // System stays silent
     });
   });
+
+  /**
+   * Quiet hours now carry a day list. The combination that can silently misfire is a window that
+   * wraps past midnight: at 01:00 on Saturday a "Friday 22:00-08:00" window is still the Friday
+   * one, so keying off today's weekday would wrongly let the notification through.
+   */
+  describe('quiet-hours days', () => {
+    /** Freezes the clock at a given weekday and time. @param day 0=Sun. */
+    const at = (day: number, hour: number, minute = 0) => {
+      // 2026-11-22 is a Sunday, so adding `day` lands on that weekday.
+      const d = new Date(2026, 10, 22 + day, hour, minute, 0);
+      jasmine.clock().mockDate(d);
+      return d;
+    };
+
+    beforeEach(() => jasmine.clock().install());
+    afterEach(() => jasmine.clock().uninstall());
+
+    it('applies every day when no day list is set', () => {
+      service.setQuietHours({ enabled: true, start: '22:00', end: '23:00' });
+      at(3, 22, 30); // Wednesday
+      expect(service.muted()).toBeTrue();
+      at(6, 22, 30); // Saturday
+      expect(service.muted()).toBeTrue();
+    });
+
+    it('stays silent only on the chosen days', () => {
+      service.setQuietHours({ enabled: true, start: '22:00', end: '23:00', days: [1] }); // Mon
+      at(1, 22, 30);
+      expect(service.muted()).toBeTrue();
+      at(2, 22, 30);
+      expect(service.muted()).toBeFalse();
+    });
+
+    it('keeps a wrapping window on the day it started, past midnight', () => {
+      // Friday 22:00 -> Saturday 08:00, scheduled for Friday only.
+      service.setQuietHours({ enabled: true, start: '22:00', end: '08:00', days: [5] });
+
+      at(5, 23, 0);  // Friday night — inside
+      expect(service.muted()).toBeTrue();
+
+      at(6, 1, 0);   // Saturday 01:00 — still the Friday window
+      expect(service.muted()).toBeTrue();
+
+      at(6, 23, 0);  // Saturday night — a different day, not scheduled
+      expect(service.muted()).toBeFalse();
+    });
+
+    it('does not mute outside the window even on a scheduled day', () => {
+      service.setQuietHours({ enabled: true, start: '22:00', end: '23:00', days: [3] });
+      at(3, 12, 0);
+      expect(service.muted()).toBeFalse();
+    });
+  });
+
+  /** The pause chips show the end time before the user commits, so it must match what muteFor does. */
+  describe('pause preview', () => {
+    it('reports the same instant the preset would actually set', () => {
+      const preview = service.muteUntilFor('1h');
+      service.muteFor('1h');
+      // Same calculation, a tick apart — a second of slack covers the gap.
+      expect(Math.abs(service.prefs().mutedUntilMs - preview)).toBeLessThan(1000);
+    });
+
+    it('puts "until tomorrow" at 08:00 the next day, not 24 hours out', () => {
+      const until = new Date(service.muteUntilFor('tomorrow'));
+      expect(until.getHours()).toBe(8);
+      expect(until.getDate()).toBe(new Date().getDate() + 1);
+    });
+
+    it('orders the presets as increasing end times', () => {
+      expect(service.muteUntilFor('30m')).toBeLessThan(service.muteUntilFor('1h'));
+      expect(service.muteUntilFor('1h')).toBeLessThan(service.muteUntilFor('4h'));
+    });
+  });
+
+  /** Per-device display settings must survive a reload but never reach the server. */
+  describe('display preferences', () => {
+    it('defaults to following the device for motion and locale', () => {
+      expect(service.display().reduceMotion).toBeNull();
+      expect(service.display().hourCycle).toBe('auto');
+      expect(service.display().dateFormat).toBe('auto');
+    });
+
+    it('persists a change to localStorage', () => {
+      service.setDisplay({ textSize: 18, density: 'compact' });
+      const saved = JSON.parse(localStorage.getItem('hub.displayPrefs')!);
+      expect(saved.textSize).toBe(18);
+      expect(saved.density).toBe('compact');
+    });
+
+    it('pushes the size and density onto the document so CSS can read them', () => {
+      service.setDisplay({ textSize: 14, density: 'compact' });
+      expect(document.documentElement.style.getPropertyValue('--msg-font-size')).toBe('14px');
+      expect(document.documentElement.dataset['density']).toBe('compact');
+    });
+
+    it('leaves the motion attribute off while following the device', () => {
+      service.setDisplay({ reduceMotion: true });
+      expect(document.documentElement.dataset['reduceMotion']).toBe('reduce');
+      service.setDisplay({ reduceMotion: null });
+      expect(document.documentElement.dataset['reduceMotion']).toBeUndefined();
+    });
+
+    it('falls back to defaults when the stored value is malformed', () => {
+      localStorage.setItem('hub.displayPrefs', '{ not json');
+      const fresh = TestBed.inject(UserSettingsService);
+      expect(fresh.display().textSize).toBe(16);
+    });
+  });
 });

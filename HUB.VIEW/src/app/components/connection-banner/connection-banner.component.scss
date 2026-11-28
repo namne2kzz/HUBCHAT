@@ -1,0 +1,23 @@
+/* The .banner base lives in global styles.css (component library). Only the placement
+   and the inline button size are specific to the connection strip. */
+:host { display: contents; }
+
+.conn-banner {
+  flex-shrink: 0;
+  /* Above the panes but under dialogs, so an open modal is never covered by it. */
+  position: relative;
+  z-index: 20;
+}
+
+/* The buttons sit inside an 8px-tall strip, so they shed the library's 36/48px height. */
+.conn-banner-btn {
+  height: 26px;
+  padding: 0 10px;
+  font-size: 0.78rem;
+  color: inherit;
+  border-color: currentColor;
+  border-radius: 999px;
+}
+@media (pointer: coarse) {
+  .conn-banner-btn { height: 32px; border-radius: 999px; }
+}

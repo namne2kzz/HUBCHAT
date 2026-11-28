@@ -1,0 +1,43 @@
+<!-- aria-live=assertive: losing the connection changes whether sending works at all. -->
+@switch (mode()) {
+  @case ('offline') {
+    <div class="banner banner-danger conn-banner" role="alert" aria-live="assertive">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <line x1="1" y1="1" x2="23" y2="23"/><path d="M16.72 11.06A10.94 10.94 0 0 1 19 12.55"/><path d="M5 12.55a10.94 10.94 0 0 1 5.17-2.39"/><path d="M10.71 5.05A16 16 0 0 1 22.58 9"/><path d="M1.42 9a15.91 15.91 0 0 1 4.7-2.88"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/>
+      </svg>
+      <span>You're offline. Messages will be sent when the connection is back@if (retryIn()) { · Reconnecting in {{ retryIn() }}s… }</span>
+      <span class="banner-actions">
+        <button type="button" class="btn-ghost conn-banner-btn" (click)="retryNow()">Retry now</button>
+      </span>
+    </div>
+  }
+  @case ('unreachable') {
+    <!-- Amber, not red (spec page 17 note 5): the network is fine, the server is not answering. -->
+    <div class="banner banner-warning conn-banner" role="alert" aria-live="assertive">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>
+      </svg>
+      <span>Can't reach the server. Your data is safe — this is a connection problem.</span>
+      <span class="banner-actions">
+        <button type="button" class="btn-ghost conn-banner-btn" (click)="retryNow()">Retry</button>
+      </span>
+    </div>
+  }
+  @case ('reconnecting') {
+    <div class="banner conn-banner" role="status" aria-live="polite">
+      <span class="spinner-sm" aria-hidden="true"></span>
+      <span>Reconnecting@if (retryIn()) { in {{ retryIn() }}s }…</span>
+      <span class="banner-actions">
+        <button type="button" class="btn-ghost conn-banner-btn" (click)="retryNow()">Retry now</button>
+      </span>
+    </div>
+  }
+  @case ('restored') {
+    <div class="banner banner-success conn-banner" role="status" aria-live="polite">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <polyline points="20 6 9 17 4 12"/>
+      </svg>
+      <span>Back online</span>
+    </div>
+  }
+}

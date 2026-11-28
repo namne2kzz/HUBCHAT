@@ -1,0 +1,74 @@
+<!-- ══ Mini-month: jump anywhere without moving the main grid first ═══════════ -->
+<div class="mini">
+  <div class="mini-head">
+    <button type="button" class="icon-btn mini-nav" (click)="shiftMini(-1)" aria-label="Previous month">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+    </button>
+    <span class="mini-label">{{ miniLabel() }}</span>
+    <button type="button" class="icon-btn mini-nav" (click)="shiftMini(1)" aria-label="Next month">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+    </button>
+  </div>
+
+  <div class="mini-weekdays">
+    @for (label of weekdays; track label) {
+      <span class="mini-weekday">{{ label.charAt(0) }}</span>
+    }
+  </div>
+
+  <div class="mini-grid">
+    @for (day of miniDays(); track day.getTime()) {
+      <button type="button" class="mini-day"
+              [class.is-outside]="!inMiniMonth(day)"
+              [class.is-today]="isToday(day)"
+              (click)="jumpTo(day)"
+              [attr.aria-label]="day | date:'fullDate'">
+        <span class="mini-daynum">{{ day | date:'d' }}</span>
+        @if (hasEvents(day)) { <span class="mini-dot" aria-hidden="true"></span> }
+      </button>
+    }
+  </div>
+</div>
+
+<!-- ══ Upcoming: the next thing first, raised so it is read before the rest ═══ -->
+<div class="cal-side-group">
+  <h2 class="cal-side-title">Upcoming</h2>
+  @if (upcoming().length === 0) {
+    <p class="cal-side-empty">Nothing scheduled.</p>
+  } @else {
+    @for (e of upcoming(); track e.id; let first = $first) {
+      <button type="button" class="cal-side-event" [class.is-next]="first" (click)="open(e)">
+        <span class="cal-side-bar" [class]="'cal-side-bar ' + colorClass(e)" aria-hidden="true"></span>
+        <span class="cal-side-body">
+          <span class="cal-side-event-title">{{ e.title }}</span>
+          <!-- Always relative-or-dated in the viewer's zone, never a raw UTC string. -->
+          <span class="cal-side-event-time">{{ whenLabel(e) }}</span>
+        </span>
+      </button>
+    }
+  }
+</div>
+
+<!-- ══ Calendars: which groups of events the grid draws ═══════════════════════ -->
+<div class="cal-side-group">
+  <h2 class="cal-side-title">Calendars</h2>
+  @for (s of sources; track s.id) {
+    <button type="button" class="cal-source" (click)="toggle(s.id)"
+            [attr.aria-pressed]="isVisible(s.id)">
+      <span class="cal-source-dot" [class]="'cal-source-dot evt-' + s.color" aria-hidden="true"></span>
+      <span class="cal-source-label">{{ s.label }}</span>
+      <!-- An open eye shows, a struck-through eye hides; the label alone cannot say which. -->
+      @if (isVisible(s.id)) {
+        <svg class="cal-source-eye" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>
+        </svg>
+      } @else {
+        <svg class="cal-source-eye is-off" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/>
+        </svg>
+      }
+    </button>
+  }
+</div>
+
+<p class="cal-tz-note">{{ tz.label() }}</p>

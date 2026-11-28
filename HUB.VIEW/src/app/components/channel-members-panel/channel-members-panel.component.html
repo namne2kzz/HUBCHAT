@@ -5,8 +5,18 @@
   </div>
 
   @if (loading()) {
-    <div class="members-loading">
-      <div class="spinner" style="width:20px;height:20px;border-width:1.5px"></div>
+    <!-- Shaped like the member rows it stands in for, so the list does not jump when it lands. -->
+    <div class="members-skeleton" aria-busy="true">
+      <span class="sr-only">Loading members…</span>
+      @for (i of [1, 2, 3, 4]; track i) {
+        <div class="skeleton-row" aria-hidden="true">
+          <div class="skeleton skeleton-circle" style="width:32px;height:32px"></div>
+          <div class="skeleton-row-text">
+            <div class="skeleton skeleton-line skeleton-w-60"></div>
+            <div class="skeleton skeleton-line-sm skeleton-w-40"></div>
+          </div>
+        </div>
+      }
     </div>
   } @else if (error()) {
     <p class="members-error">Could not load members.</p>

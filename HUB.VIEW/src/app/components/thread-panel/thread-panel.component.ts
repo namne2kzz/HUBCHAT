@@ -70,6 +70,15 @@ export class ThreadPanelComponent implements OnChanges {
       });
   }
 
+  /**
+   * Whether this reply should also appear in the channel itself (spec page 15, note 5) — for a reply
+   * the whole channel needs to see, not only the people following the thread.
+   */
+  protected readonly alsoSendToChannel = signal(false);
+
+  /** Flips "Also send to channel" for the next reply. */
+  protected toggleAlsoSend(): void { this.alsoSendToChannel.update(v => !v); }
+
   /** Posts a reply (parentId = root) and appends it. @param payload Composer output. */
   protected sendReply(payload: ComposerSubmit): void {
     if (!payload.body.trim()) return;
@@ -80,6 +89,16 @@ export class ThreadPanelComponent implements OnChanges {
       this.messages.update(prev => [...prev, msg]);
       this.resolveAuthors([msg]);
       this.replyCountChanged.emit({ parentId: rootId, count: this.replyCount() });
+
+      // A second, top-level copy quoting the thread root: the channel sees it, and the quote says
+      // which thread it came from. The thread reply stays the original, so the count is still right.
+      if (this.alsoSendToChannel()) {
+        this.messageSvc.send(this.channelId(), {
+          body: payload.body, format: payload.format, replyToId: rootId,
+          mentionedUserIds: payload.mentionedUserIds,
+        }).subscribe({ error: () => { /* the thread reply is already posted; the copy is a bonus */ } });
+        this.alsoSendToChannel.set(false); // one reply at a time, like Slack
+      }
     });
   }
 

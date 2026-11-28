@@ -1,0 +1,62 @@
+<div class="am-backdrop" (click)="onBackdrop($event)"></div>
+
+<div class="am-menu" role="menu" aria-label="Account" [style.--am-anchor-bottom.px]="anchorBottom()">
+
+  <!-- ── You: who is signed in ──────────────────────────────────────────── -->
+  <p class="am-group-label">You</p>
+  <div class="am-identity">
+    <span class="am-avatar" aria-hidden="true">{{ userName().charAt(0).toUpperCase() }}</span>
+    <span class="am-identity-text">
+      <span class="am-name">{{ userName() }}</span>
+      <span class="am-email">{{ userEmail() }}</span>
+    </span>
+  </div>
+
+  <!-- ── Status ─────────────────────────────────────────────────────────── -->
+  <!-- The row is labelled by what it shows, not by what clicking it does: with a status set it
+       reads that status, without one it says there is none. "Set a status" as the resting label
+       described the action, so the row never answered "what is my status?". -->
+  <button #row type="button" role="menuitem" class="am-row am-status-row" (click)="goToStatus()"
+          [attr.aria-label]="customStatusText() ? 'Status: ' + customStatusText() + '. Change it.' : 'No status set. Set one.'">
+    <span class="am-row-icon" aria-hidden="true">{{ customStatusEmoji() || '💬' }}</span>
+    <span class="am-row-label" [class.is-placeholder]="!customStatusText()">{{ customStatusText() || 'No status' }}</span>
+    <svg class="am-row-caret" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+  </button>
+
+  <!-- ── Presence: dot and word, never colour alone (note 3) ────────────── -->
+  <div class="am-presence" role="radiogroup" aria-label="Presence status">
+    @for (opt of presenceOptions; track opt.value) {
+      <button type="button" role="radio" class="am-presence-opt"
+              [class.is-selected]="settings.status() === opt.value"
+              [attr.aria-checked]="settings.status() === opt.value"
+              [attr.aria-label]="opt.label"
+              (click)="pickPresence(opt.value)">
+        <span class="presence-dot presence-dot-sm" [class]="'presence-dot presence-dot-sm ' + opt.dot" aria-hidden="true"></span>
+        <span class="am-presence-text">{{ opt.short }}</span>
+      </button>
+    }
+  </div>
+
+  <!-- Settings groups — the mobile "You" tab is this menu, and spec note 5 wants each group
+       reachable from it. Hidden on desktop, where the rail has its own Settings entry. -->
+  <div class="am-settings">
+    <div class="am-sep" role="separator"></div>
+    @for (g of settingsGroups; track g.tab) {
+      <button #row type="button" role="menuitem" class="am-row" (click)="goToSettings(g.tab)">
+        <span class="am-row-label">{{ g.label }}</span>
+        <svg class="am-row-caret" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+      </button>
+    }
+  </div>
+
+  <div class="am-sep" role="separator"></div>
+
+  <!-- ── Sign out: its own group, red, and the parent confirms (note 6) ── -->
+  <button #row type="button" role="menuitem" class="am-row am-signout" (click)="signOut.emit()">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/>
+    </svg>
+    <span class="am-row-label">Sign out</span>
+  </button>
+
+</div>

@@ -1,4 +1,7 @@
-:host { display: block; }
+/* Same --reading-max measure as .bubble-row, so the composer lines up with the messages
+   above it instead of running wider on a large screen. Horizontal padding stays on the
+   inner .composer (global styles.css) — it already supplies it. */
+:host { display: block; width: 100%; max-width: var(--reading-max); margin-inline: auto; }
 
 /* The composer box becomes a vertical stack: toolbar · (code header) · input row.
    `align-items: stretch` overrides the global `.composer-box { align-items: flex-end }`
@@ -9,7 +12,10 @@
   flex-direction: column;
   align-items: stretch;
   gap: 0;
-  padding: 0;
+  /* Column layout needs its own padding: the global rule's values assume a single row, and
+     `padding: 0` left the Send button flush against the rounded border. Matches the global
+     right/bottom so the two layouts sit the same distance from the edge. */
+  padding: 0.35rem 0.6rem 0.35rem 0.5rem;
 }
 
 /* ── Formatting toolbar ─────────────────────────────────────────────────── */
@@ -40,13 +46,6 @@
   i { font-style: italic; }
   s { text-decoration: line-through; }
 }
-.fmt-sep {
-  width: 1px;
-  height: 16px;
-  margin: 0 4px;
-  background: var(--border);
-}
-
 /* ── Code-block header ──────────────────────────────────────────────────── */
 .code-header {
   display: flex;
@@ -91,11 +90,11 @@
 .composer-row {
   position: relative; // anchors the @mention list
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   gap: 8px;
-  // The component zeroes .composer-box padding (so the toolbar meets the top edge), which also removed
-  // the box's own breathing room — restore it here so text and the send button are not flush to the frame.
-  padding: 5px 8px 6px;
+  /* No padding of its own: .composer-box pads the frame now, and a second pad here stacked
+     into a 68px field around 44px of content. */
+  padding: 0;
 }
 .composer-input {
   flex: 1;
@@ -105,23 +104,36 @@
   padding: 4px 0;
 }
 
-/* ── Attach button + preview strip (CF-5) ──────────────────────────────────── */
-.attach-btn {
+/* ── Composer actions (attach · Aa) — beside Send in the input row ─────────── */
+.composer-act {
   display: flex; align-items: center; justify-content: center;
   width: 34px; height: 34px; flex-shrink: 0;
-  color: var(--text-muted); background: transparent; border: none; border-radius: 8px; cursor: pointer;
+  color: var(--text-muted); background: transparent; border: none;
+  border-radius: 8px; cursor: pointer;
   transition: background .12s, color .12s;
+
   &:hover { background: var(--bg-hover); color: var(--text-primary); }
+  &.composer-act-on { background: var(--bg-active); color: var(--accent-text); }
 }
+.composer-act-aa { font-size: 0.82rem; font-weight: 700; letter-spacing: -0.02em; }
+
+/* Touch: the design's 44px minimum, applied only where there is no mouse. */
+@media (pointer: coarse) {
+  .composer-act { width: var(--touch); height: var(--touch); }
+}
+
+/* ── Attach button + preview strip (CF-5) ──────────────────────────────────── */
 
 .att-strip {
   display: flex; flex-wrap: wrap; gap: 8px;
   padding: 10px 10px 2px;
 }
 .att-chip {
+  position: relative;          // anchors the progress bar along the bottom edge
   display: flex; align-items: center; gap: 7px;
-  max-width: 220px; padding: 5px 7px 5px 5px;
+  max-width: 240px; padding: 5px 7px 5px 5px;
   border: 1px solid var(--border); border-radius: 9px; background: var(--bg-surface);
+  overflow: hidden;            // keeps the bar inside the rounded corners
 }
 .att-chip-error { border-color: var(--danger-border); }
 .att-chip-thumb { width: 30px; height: 30px; border-radius: 6px; object-fit: cover; flex-shrink: 0; }
@@ -130,15 +142,27 @@
   width: 30px; height: 30px; flex-shrink: 0; border-radius: 6px;
   background: var(--accent-soft); color: var(--accent-text);
 }
+/* Name over status, so the card says what it is AND where it is up to. */
+.att-chip-main { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 1px; }
 .att-chip-name {
-  min-width: 0; flex: 1; font-size: 0.78rem; color: var(--text-primary);
+  font-size: 0.78rem; color: var(--text-primary);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
-.att-chip-spin { display: flex; flex-shrink: 0; }
-.att-chip-err {
-  flex-shrink: 0; width: 16px; height: 16px; border-radius: 999px;
-  display: flex; align-items: center; justify-content: center;
-  font-size: 0.7rem; font-weight: 700; color: var(--accent-contrast); background: var(--danger);
+.att-chip-sub {
+  font-size: 0.68rem; color: var(--text-muted);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.att-chip-sub-error { color: var(--danger-text); }
+
+/* Progress runs along the bottom edge of the card, not as a separate row. */
+.att-chip-bar {
+  position: absolute; left: 0; right: 0; bottom: 0;
+  height: 2px; background: var(--bg-surface-2);
+}
+.att-chip-bar-fill {
+  display: block; height: 100%;
+  background: var(--accent);
+  transition: width var(--dur-fast) linear;
 }
 .att-chip-x {
   display: flex; align-items: center; justify-content: center;
@@ -196,9 +220,10 @@
   box-shadow: 0 6px 20px rgb(0 0 0 / 0.18);
 }
 .mention-item {
+  /* A row now: avatar · name/email · role tag (was a stacked name over email). */
   display: flex;
-  flex-direction: column;
-  gap: 1px;
+  align-items: center;
+  gap: 8px;
   padding: 6px 8px;
   border-radius: 6px;
   cursor: pointer;
@@ -213,4 +238,38 @@
 .mention-email {
   font-size: 11px;
   color: var(--text-muted);
+}
+
+/* ── @mention suggestion rows (spec page 16, note 1) ──────────────────────────
+   Avatar + presence dot + name/email, with an Admin tag where it applies: who is
+   around matters before you ping them. */
+.mention-avatar {
+  position: relative; flex-shrink: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 24px; height: 24px; border-radius: 999px;
+  font-size: 10px; font-weight: 700;
+  color: var(--avatar-fg); background: var(--avatar-bg);
+}
+.mention-dot {
+  position: absolute; right: -2px; bottom: -2px;
+  width: 8px; height: 8px; border-radius: 999px;
+  border: 2px solid var(--bg-surface);
+}
+.mention-main { display: flex; flex-direction: column; min-width: 0; flex: 1; gap: 1px; }
+.mention-role { flex-shrink: 0; }
+
+/* The keyboard legend pinned under the list — not an option, so it never takes focus. */
+.mention-hint {
+  padding: 6px 10px;
+  font-size: 0.66rem;
+  color: var(--text-muted);
+  border-top: 1px solid var(--border);
+
+  kbd {
+    display: inline-block;
+    padding: 0 4px; margin: 0 1px;
+    font-family: inherit; font-size: 0.64rem;
+    background: var(--bg-surface-2);
+    border: 1px solid var(--border); border-radius: 4px;
+  }
 }

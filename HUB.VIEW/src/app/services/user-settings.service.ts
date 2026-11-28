@@ -1,10 +1,15 @@
 import { computed, effect, inject, Injectable, signal } from '@angular/core';
 import { RealtimeService } from './realtime.service';
-import { MuteDuration, NotificationPrefs, QuietHours, STATUS_CODE, UserStatus } from '../models/user-settings.model';
+import {
+  DEFAULT_DISPLAY_PREFS, DisplayPrefs, MuteDuration, NotificationLevel, NotificationPrefs, QuietHours,
+  STATUS_CODE, UserStatus,
+} from '../models/user-settings.model';
 
 const STATUS_KEY = 'hub.userStatus';
 const QUIET_KEY  = 'hub.quietHours';
 const PREFS_KEY  = 'hub.notifPrefs';
+const DISPLAY_KEY = 'hub.displayPrefs';
+const LEVEL_KEY   = 'hub.notifLevel';
 
 /**
  * Holds per-user chat settings: manual presence status (Active/Away/Do Not Disturb) and a
@@ -43,7 +48,7 @@ export class UserSettingsService {
     if (this.status() === 'DoNotDisturb') return true;
     if (this.mutedUntilActive()) return true;
     const q = this.quietHours();
-    return q.enabled && this.inWindow(q.start, q.end);
+    return q.enabled && this.isQuietDay(q) && this.inWindow(q.start, q.end);
   });
 
   /**
@@ -89,6 +94,90 @@ export class UserSettingsService {
   /** Clears any "turn off until" mute. */
   unmute(): void { this.patchPrefs({ mutedUntilMs: 0 }); }
 
+  /**
+   * When a given pause preset would end, so a chip can show "until 14:30" before it is chosen.
+   * @param d Duration preset.
+   * @returns Epoch ms the pause would run to.
+   */
+  muteUntilFor(d: MuteDuration): number {
+    const now = new Date();
+    switch (d) {
+      case '30m': return now.getTime() + 30 * 60_000;
+      case '1h':  return now.getTime() + 60 * 60_000;
+      case '4h':  return now.getTime() + 4 * 60 * 60_000;
+      case 'tomorrow': {
+        const t = new Date(now);
+        t.setDate(t.getDate() + 1);
+        t.setHours(8, 0, 0, 0);
+        return t.getTime();
+      }
+      case 'forever': return Number.MAX_SAFE_INTEGER;
+    }
+  }
+
+  /** Global default notification level; a channel may override it. */
+  readonly notificationLevel = signal<NotificationLevel>(this.loadLevel());
+
+  /** Sets the global default notification level. @param level The new level. */
+  setNotificationLevel(level: NotificationLevel): void {
+    this.notificationLevel.set(level);
+    try { localStorage.setItem(LEVEL_KEY, level); } catch { /* storage unavailable */ }
+  }
+
+  private loadLevel(): NotificationLevel {
+    try {
+      const v = localStorage.getItem(LEVEL_KEY);
+      if (v === 'all' || v === 'mentions' || v === 'nothing') return v;
+    } catch { /* storage unavailable */ }
+    return 'all';
+  }
+
+  // ── Display preferences (per device) ──────────────────────────────────────
+  /** Text size, density, clock/date format and reduced motion for this device. */
+  readonly display = signal<DisplayPrefs>(this.loadDisplay());
+
+  /**
+   * Updates display preferences and re-applies them to the document.
+   * @param patch Fields to change.
+   */
+  setDisplay(patch: Partial<DisplayPrefs>): void {
+    const next = { ...this.display(), ...patch };
+    this.display.set(next);
+    try { localStorage.setItem(DISPLAY_KEY, JSON.stringify(next)); } catch { /* storage unavailable */ }
+    this.applyDisplay(next);
+  }
+
+  /**
+   * Pushes the display preferences onto <html> as CSS custom properties and data attributes, so
+   * every component picks them up from the tokens instead of reading this service.
+   */
+  private applyDisplay(p: DisplayPrefs): void {
+    const root = document.documentElement;
+    root.style.setProperty('--msg-font-size', `${p.textSize}px`);
+    root.dataset['density'] = p.density;
+    // Only an explicit override lands here; null leaves the media query in charge.
+    if (p.reduceMotion === null) delete root.dataset['reduceMotion'];
+    else root.dataset['reduceMotion'] = p.reduceMotion ? 'reduce' : 'full';
+  }
+
+  private loadDisplay(): DisplayPrefs {
+    try {
+      const raw = localStorage.getItem(DISPLAY_KEY);
+      if (raw) {
+        const p = JSON.parse(raw) as Partial<DisplayPrefs>;
+        return {
+          textSize:   p.textSize === 14 || p.textSize === 18 ? p.textSize : 16,
+          density:    p.density === 'compact' ? 'compact' : 'comfortable',
+          hourCycle:  p.hourCycle === 'h12' || p.hourCycle === 'h23' ? p.hourCycle : 'auto',
+          dateFormat: p.dateFormat === 'dmy' || p.dateFormat === 'mdy' || p.dateFormat === 'ymd'
+            ? p.dateFormat : 'auto',
+          reduceMotion: typeof p.reduceMotion === 'boolean' ? p.reduceMotion : null,
+        };
+      }
+    } catch { /* malformed or unavailable */ }
+    return { ...DEFAULT_DISPLAY_PREFS };
+  }
+
   /** Sets whether to still notify for @mentions while muted. @param on Enabled. */
   setOnlyWhenMentioned(on: boolean): void { this.patchPrefs({ onlyWhenMentioned: on }); }
 
@@ -121,6 +210,8 @@ export class UserSettingsService {
     });
 
     setInterval(() => this.minuteTick.update(n => n + 1), 60_000);
+
+    this.applyDisplay(this.display());
   }
 
   /** Sets the user's presence status, persists it, and syncs to the server. @param status New status. */
@@ -135,6 +226,24 @@ export class UserSettingsService {
     const next = { ...this.quietHours(), ...patch };
     this.quietHours.set(next);
     try { localStorage.setItem(QUIET_KEY, JSON.stringify(next)); } catch { /* storage unavailable */ }
+  }
+
+  /**
+   * True when today is one of the days quiet hours apply to.
+   *
+   * For a window that wraps past midnight the *start* day is what counts: a 22:00→08:00 Friday window
+   * is meant to cover Friday night, so Saturday 01:00 is still inside it.
+   */
+  private isQuietDay(q: QuietHours): boolean {
+    const days = q.days;
+    if (!days?.length) return true; // unset = every day
+
+    const now = new Date();
+    const wraps = this.toMinutes(q.start) > this.toMinutes(q.end);
+    const beforeEnd = now.getHours() * 60 + now.getMinutes() < this.toMinutes(q.end);
+    // In the small hours of a wrapping window, the day that enabled it was yesterday.
+    const day = wraps && beforeEnd ? (now.getDay() + 6) % 7 : now.getDay();
+    return days.includes(day);
   }
 
   /** True when "now" (local time) falls within [start, end), handling windows that wrap past midnight. */

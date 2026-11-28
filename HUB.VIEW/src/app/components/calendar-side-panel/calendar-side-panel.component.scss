@@ -1,0 +1,194 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 0.25rem 0.4rem 0.8rem;
+  min-height: 0;
+}
+
+// ── Mini-month ──────────────────────────────────────────────────────────────
+.mini-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  margin-bottom: 6px;
+}
+
+.mini-nav { width: 24px; height: 24px; }
+
+.mini-label { font-size: 0.78rem; font-weight: 700; color: var(--text-primary); }
+
+.mini-weekdays,
+.mini-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 1px;
+}
+
+.mini-weekday {
+  text-align: center;
+  font-size: 0.6rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  padding-bottom: 2px;
+}
+
+.mini-day {
+  position: relative;
+  aspect-ratio: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.7rem;
+  font-family: inherit;
+  color: var(--text-secondary);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  cursor: pointer;
+
+  &:hover { background: var(--bg-hover); }
+  &.is-outside { color: var(--text-muted); opacity: 0.5; }
+
+  // Today is a filled accent disc (spec page 7, note 1).
+  &.is-today {
+    background: var(--accent);
+    color: var(--accent-contrast);
+    font-weight: 700;
+  }
+}
+
+.mini-dot {
+  position: absolute;
+  bottom: 2px;
+  width: 3px;
+  height: 3px;
+  border-radius: 999px;
+  background: var(--accent);
+}
+
+// A dot on the accent disc must not be accent-on-accent.
+.mini-day.is-today .mini-dot { background: var(--accent-contrast); }
+
+// ── Section headings ────────────────────────────────────────────────────────
+.cal-side-group { display: flex; flex-direction: column; gap: 2px; }
+
+.cal-side-title {
+  margin: 0 0 0.3rem;
+  font-size: var(--fs-label);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.cal-side-empty { margin: 0; font-size: 0.8rem; color: var(--text-muted); }
+
+// ── Upcoming ────────────────────────────────────────────────────────────────
+.cal-side-event {
+  display: flex;
+  align-items: stretch;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0.4rem 0.45rem;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+
+  &:hover { background: var(--bg-hover); }
+
+  // The next event is raised onto its own surface, so it is read before the rest.
+  &.is-next {
+    background: var(--bg-surface);
+    border-color: var(--border);
+  }
+}
+
+// The coloured bar carries the event's colour; `currentColor` comes from the evt-* class.
+.cal-side-bar {
+  width: 3px;
+  flex-shrink: 0;
+  border-radius: 999px;
+  background: currentColor;
+}
+
+.cal-side-body { display: flex; flex-direction: column; min-width: 0; flex: 1; gap: 1px; }
+
+.cal-side-event-title {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cal-side-event-time {
+  font-size: var(--fs-label);
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+// ── Calendars ───────────────────────────────────────────────────────────────
+.cal-source {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0.35rem 0.45rem;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+
+  &:hover { background: var(--bg-hover); }
+}
+
+.cal-source-dot {
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 3px;
+  background: currentColor;
+  flex-shrink: 0;
+}
+
+.cal-source-label {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.8rem;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cal-source-eye {
+  flex-shrink: 0;
+  color: var(--text-muted);
+
+  // Hidden is the quieter state, and the struck-through icon already says so.
+  &.is-off { opacity: 0.55; }
+}
+
+// A hidden calendar's own row reads as switched off, not merely unhovered.
+.cal-source[aria-pressed="false"] .cal-source-dot,
+.cal-source[aria-pressed="false"] .cal-source-label { opacity: 0.5; }
+
+.cal-tz-note {
+  margin: 0.25rem 0 0;
+  font-size: var(--fs-label);
+  color: var(--text-muted);
+}
+
+// Touch targets: a 24px nav button and a 0.35rem row are pointer-sized (spec page 19).
+@media (pointer: coarse) {
+  .mini-nav { width: 32px; height: 32px; }
+  .cal-side-event { padding: 0.55rem 0.5rem; }
+  .cal-source { padding: 0.55rem 0.5rem; }
+}

@@ -1,1 +1,198 @@
 :host { display: contents; }
+
+/* Hint under a field: says the rule the input is already enforcing, so the live
+   normalisation does not look like the field misbehaving. */
+.field-hint {
+  margin: 5px 0 0;
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+
+/* Takes the hint's place when the name is already taken, so the two never stack. */
+.field-error {
+  margin: 5px 0 0;
+  font-size: 0.72rem;
+  color: var(--danger-text);
+}
+
+/* A value the dialog states rather than asks for — the Hub, chosen by the "+" that opened it. */
+.field-static {
+  margin: 0;
+  padding: 0.45rem 0.7rem;
+  font-size: 0.875rem;
+  color: var(--text-primary);
+  background: var(--bg-surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+/* Characters remaining, inside the name field at its right edge. */
+.name-count {
+  flex-shrink: 0;
+  padding-right: 0.7rem;
+  font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+
+/* The visibility cards stack their label over its description. */
+.type-text { display: flex; flex-direction: column; }
+.type-label, .type-desc { display: block; }
+
+/* ── Footer with the step indicator on the left ───────────────────────────── */
+.dialog-footer-split { justify-content: space-between; align-items: center; }
+.footer-actions { display: flex; gap: 0.6rem; }
+
+.step-progress {
+  margin: 0;
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+
+/* ── Step 2: people picker ────────────────────────────────────────────────── */
+/* Chips live inside the search box (note 5), so the box grows as people are picked. */
+.people-search {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 5px;
+  padding: 5px 8px;
+  background: var(--bg-surface-2);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  transition: border-color .15s, box-shadow .15s;
+
+  &:focus-within { border-color: var(--accent-text); box-shadow: 0 0 0 3px var(--accent-soft); }
+}
+
+.people-search-input {
+  flex: 1; min-width: 120px;
+  padding: 0.3rem 0;
+  font-size: 0.875rem; font-family: inherit;
+  color: var(--text-primary);
+  background: transparent; border: none; outline: none;
+
+  &::placeholder { color: var(--text-muted); }
+}
+
+.person-chip {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 3px 4px 3px 9px;
+  font-size: 0.76rem; font-weight: 500;
+  color: var(--text-primary);
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+}
+
+.person-chip-x {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 16px; height: 16px; padding: 0;
+  color: var(--text-muted);
+  background: transparent; border: none; border-radius: 999px; cursor: pointer;
+
+  &:hover { color: var(--text-primary); background: var(--bg-hover); }
+}
+
+.people-heading {
+  margin: 14px 0 6px;
+  font-size: 0.68rem; font-weight: 700; letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.people-list {
+  display: flex; flex-direction: column; gap: 2px;
+  /* Capped so a large workspace scrolls the list rather than the whole dialog. */
+  max-height: 240px;
+  overflow-y: auto;
+}
+
+/* Matches .person-row so the list does not shift when the people arrive. */
+.people-list .skeleton-row { padding: 6px 8px; gap: 9px; }
+
+.person-row {
+  display: flex; align-items: center; gap: 9px;
+  padding: 6px 8px;
+  text-align: left; font: inherit;
+  background: transparent; border: 1px solid transparent;
+  border-radius: var(--radius-sm); cursor: pointer;
+  transition: background .12s;
+
+  &:hover { background: var(--bg-hover); }
+  &.is-picked { background: var(--accent-soft); border-color: var(--accent-text); }
+}
+
+.person-avatar { width: 28px; height: 28px; font-size: 0.76rem; flex-shrink: 0; }
+
+.person-info { display: flex; flex-direction: column; min-width: 0; }
+.person-name  { font-size: 0.82rem; font-weight: 600; color: var(--text-primary); }
+.person-email { font-size: 0.72rem; color: var(--text-muted); }
+
+.person-check { margin-left: auto; flex-shrink: 0; color: var(--accent-text); }
+
+/* Phone: the dialog is full-width, so the footer stacks instead of squeezing. */
+@media (max-width: 767px) {
+  .dialog-footer-split { flex-direction: column; align-items: stretch; gap: 8px; }
+  .footer-actions { justify-content: flex-end; }
+  .step-progress { order: -1; }
+}
+
+/* ── Stepper ──────────────────────────────────────────────────────────────
+   Both steps shown at once: a "Bước 1 / 2" sentence told you where you were but not what
+   was coming, and a flow worth splitting is worth drawing. */
+.stepper {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: 12px 16px;
+  list-style: none;
+  border-bottom: 1px solid var(--border);
+}
+
+.stepper-step {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--text-muted);
+  font-size: var(--fs-meta);
+  font-weight: 600;
+}
+
+.stepper-mark {
+  display: flex; align-items: center; justify-content: center;
+  width: 22px; height: 22px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  font-size: var(--fs-label);
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+/* The line carries the eye from one step to the next, and fills in once step 1 is done. */
+.stepper-line {
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+}
+
+.stepper-step.is-active {
+  color: var(--text-primary);
+
+  .stepper-mark {
+    color: var(--accent-contrast);
+    background: var(--accent);
+    border-color: transparent;
+  }
+}
+
+/* Done: the tick replaces the number, so a glance says "that part is settled". */
+.stepper-step.is-done {
+  color: var(--text-secondary);
+
+  .stepper-mark {
+    color: var(--accent);
+    border-color: var(--accent);
+  }
+}
+
+/* The last few characters are the ones worth a colour. */
+.name-count.is-low { color: var(--danger-text); }

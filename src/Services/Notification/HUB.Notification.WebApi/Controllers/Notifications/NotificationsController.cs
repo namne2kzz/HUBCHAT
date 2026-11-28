@@ -1,5 +1,7 @@
 using HUB.Notification.Application.Notifications.Commands.MarkAllRead;
 using HUB.Notification.Application.Notifications.Commands.MarkRead;
+using HUB.Notification.Application.Notifications.Commands.SnoozeNotification;
+using HUB.Notification.WebApi.Controllers.Notifications.Requests;
 using HUB.Notification.Application.Notifications.DTOs;
 using HUB.Notification.Application.Notifications.Queries.ListNotifications;
 using HUB.Shared.Auth;
@@ -39,6 +41,19 @@ public sealed class NotificationsController(ISender mediator, ICurrentUser curre
     public async Task<IActionResult> MarkRead(Guid id, CancellationToken ct)
     {
         await mediator.Send(new MarkNotificationReadCommand(id, currentUser.Id), ct);
+        return NoContent();
+    }
+
+    /// <summary>Hides a notification for a while; it comes back as unread when the time is up.</summary>
+    /// <param name="id">Notification id.</param>
+    /// <param name="request">How many minutes to snooze for.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>204 on success.</returns>
+    [HttpPost("{id:guid}/snooze")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> Snooze(Guid id, [FromBody] SnoozeNotificationRequest request, CancellationToken ct)
+    {
+        await mediator.Send(new SnoozeNotificationCommand(id, request.Minutes, currentUser.Id), ct);
         return NoContent();
     }
 

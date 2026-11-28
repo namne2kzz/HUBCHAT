@@ -36,7 +36,8 @@ public sealed class GetChannelHandler(IChatDbContext db) : IRequestHandler<GetCh
                     UnreadCount: 0,
                     GroupMemberIds: c.Type == ChannelType.GroupDm
                         ? c.Members.Select(m => m.UserId).ToList()
-                        : null),
+                        : null,
+                    CreatedBy: c.CreatedBy),
                 c.Type,
                 IsMember = c.Members.Any(m => m.UserId == request.ActingUserId),
             })

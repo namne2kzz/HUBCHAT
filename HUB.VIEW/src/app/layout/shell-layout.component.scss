@@ -40,19 +40,83 @@
   color: var(--text-primary);
 }
 
+/* "@" badge — a mention is not just another unread, so it reads differently from the count. */
+.nav-mention {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 3px;
+  font-size: 0.66rem;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--accent-contrast);
+  background: var(--accent);
+  border-radius: 999px;
+}
+
+/* Small avatar for DM rows in the Unreads section, where the row has no avatar column. */
+.dm-avatar-xs {
+  width: 16px;
+  height: 16px;
+  font-size: 0.6rem;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--avatar-bg);
+  color: var(--avatar-fg);
+  font-weight: 700;
+}
+
 /* ── Notification pause presets / resume ───────────────────────────────────── */
 
-/* "More settings" — opens the dialog holding everything beyond presence + sign-out. */
+/* "More settings" — opens the dialog holding everything beyond presence + sign-out.
+   Sized to match .status-option above it and .settings-logout-btn below: same inset width,
+   padding and radius, so the three read as one column instead of one odd row in the middle. */
 .settings-more-btn {
-  width: 100%;
+  width: calc(100% - 16px); margin: 1px 8px;
   display: flex; align-items: center; gap: 9px;
-  padding: 9px 10px;
+  padding: 8px 10px;
   font-size: 0.84rem; font-family: inherit; text-align: left;
-  color: var(--text-primary); background: transparent;
-  border: 1px solid var(--border); border-radius: 9px;
-  cursor: pointer; transition: border-color .12s, background .12s;
+  color: var(--text-secondary); background: transparent;
+  border: 1px solid transparent; border-radius: var(--radius-sm);
+  cursor: pointer; transition: border-color .12s, background .12s, color .12s;
 
-  &:hover { background: var(--bg-hover); border-color: var(--border-strong); }
+  &:hover { background: var(--bg-hover); color: var(--text-primary); }
   span { flex: 1; min-width: 0; }
 }
 .settings-more-caret { color: var(--text-muted); flex-shrink: 0; }
+
+/* ── Paused state (screen spec 13) ────────────────────────────────────────────
+   Shown where the status lives, so the fact that notifications are off — and the way
+   to undo it — are not buried a dialog deep. */
+.paused-bar {
+  display: flex; align-items: center; gap: 8px;
+  width: calc(100% - 16px); margin: 1px 8px;
+  padding: 9px 10px;
+  background: var(--warning-soft);
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+}
+.paused-text {
+  flex: 1; min-width: 0;
+  font-size: 0.8rem; font-weight: 600; color: var(--text-primary);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.paused-resume {
+  flex-shrink: 0;
+  font: inherit; font-size: 0.78rem; font-weight: 700;
+  color: var(--accent-text); background: none; border: none;
+  padding: 2px 4px; border-radius: var(--radius-xs); cursor: pointer;
+
+  &:hover { background: var(--bg-hover); }
+
+  /* The only way out of a self-imposed silence, so it has to be hittable on a phone. */
+  @media (pointer: coarse) {
+    min-height: var(--touch);
+    padding-inline: 10px;
+  }
+}

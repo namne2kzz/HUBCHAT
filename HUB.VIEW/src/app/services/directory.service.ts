@@ -61,9 +61,37 @@ export class DirectoryService {
       : fetched$;
   }
 
+  /**
+   * Another user's display timezone, for showing their local time in a DM header.
+   * @param userId The user to look up.
+   * @returns Their IANA zone id, or null when they follow their browser (so nothing is shown).
+   */
+  getUserTimezone(userId: string): Observable<string | null> {
+    return this.http
+      .get<{ userId: string; timeZone: string | null }>(`${this.apiUrl}/users/${userId}/timezone`)
+      .pipe(map(r => r.timeZone), catchError(() => of(null)));
+  }
+
   /** Gets the caller's repository/workspace memberships. @returns Observable of memberships. */
   getMyMemberships(): Observable<UserMemberships> {
     return this.http.get<UserMemberships>(`${this.apiUrl}/me/memberships`);
+  }
+
+  /**
+   * Gets the caller's display preferences, as stored in DASHBOARD.
+   * @returns Observable of the flat key → value map; empty on failure so callers fall back to defaults.
+   * @remarks
+   * DASHBOARD owns these settings — HUB only reads them, through dashboard-gateway (Redis-cached and
+   * invalidated by `DirectoryEntryChanged`). Read-only on purpose: one source of truth means the user
+   * sets their timezone once instead of keeping two copies in step.
+   */
+  getMySettings(): Observable<Record<string, string | null>> {
+    return this.http
+      .get<{ values: Record<string, string | null> }>(`${this.apiUrl}/me/settings`)
+      .pipe(
+        map(r => r.values ?? {}),
+        catchError(() => of({} as Record<string, string | null>)),
+      );
   }
 
   /**

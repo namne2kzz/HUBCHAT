@@ -14,14 +14,19 @@ public sealed class ListNotificationsHandler(INotificationDbContext db)
     public async Task<IReadOnlyList<NotificationDto>> Handle(ListNotificationsQuery request, CancellationToken ct)
     {
         var limit = Math.Clamp(request.Limit, 1, 100);
-        var query = db.Notifications.AsNoTracking().Where(n => n.UserId == request.ActingUserId);
+        var now = DateTime.UtcNow;
+        var query = db.Notifications.AsNoTracking()
+            .Where(n => n.UserId == request.ActingUserId)
+            // A snoozed notification is hidden until its time comes round again.
+            .Where(n => n.SnoozedUntil == null || n.SnoozedUntil <= now);
         if (request.UnreadOnly) query = query.Where(n => !n.IsRead);
 
         return await query
             .OrderByDescending(n => n.CreatedAt)
             .Take(limit)
             .Select(n => new NotificationDto(
-                n.Id, n.Type, n.SourceId, n.ChannelId, n.ByUserId, n.Preview, n.IsRead, n.CreatedAt))
+                n.Id, n.Type, n.SourceId, n.ChannelId, n.ByUserId, n.Preview, n.IsRead, n.CreatedAt,
+                n.OccursAtUtc))
             .ToListAsync(ct);
     }
 }

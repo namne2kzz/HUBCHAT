@@ -11,7 +11,7 @@ import { DirectoryService } from '../../services/directory.service';
 import { PresenceService } from '../../services/presence.service';
 import { AuthService } from '../../services/auth.service';
 import { ChannelDto, ChannelMemberRole, ChannelType } from '../../models/channel.model';
-import { MessageDto, ReactionToggle } from '../../models/message.model';
+import { MessageDto, PostMessageRequest, ReactionToggle, SearchFilters } from '../../models/message.model';
 import { applyReaction, removeReaction } from '../../utils/reaction.util';
 import { mergeMessages } from '../../utils/message-merge.util';
 import { messageFromRealtime } from '../../utils/realtime-message.util';
@@ -20,15 +20,15 @@ import { MessageListComponent } from '../../components/message-list/message-list
 import { MessageInputComponent, ComposerSubmit } from '../../components/message-input/message-input.component';
 import { TypingIndicatorComponent } from '../../components/typing-indicator/typing-indicator.component';
 import { ThreadPanelComponent } from '../../components/thread-panel/thread-panel.component';
-import { ChannelFilesPanelComponent } from '../../components/channel-files-panel/channel-files-panel.component';
 import { ChannelInfoPanelComponent } from '../../components/channel-info-panel/channel-info-panel.component';
+import { WelcomePanelComponent } from '../../components/welcome-panel/welcome-panel.component';
 
 import { DatePipe, DOCUMENT } from '@angular/common';
 
 @Component({
   selector: 'app-channel-detail-page',
   standalone: true,
-  imports: [MessageListComponent, MessageInputComponent, TypingIndicatorComponent, ChannelInfoPanelComponent, ThreadPanelComponent, ChannelFilesPanelComponent, DatePipe],
+  imports: [MessageListComponent, MessageInputComponent, TypingIndicatorComponent, ChannelInfoPanelComponent, ThreadPanelComponent, WelcomePanelComponent, DatePipe],
   templateUrl: './channel-detail-page.component.html',
   styleUrl: './channel-detail-page.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -36,7 +36,8 @@ import { DatePipe, DOCUMENT } from '@angular/common';
 export class ChannelDetailPageComponent implements OnInit, AfterViewInit, OnDestroy {
   /** Exposes the channel-type enum to the template (for the header icon). */
   protected readonly ChannelType = ChannelType;
-  private readonly channelSvc = inject(ChannelService);
+  // protected: the welcome panel's CTAs call its dialog requests straight from the template.
+  protected readonly channelSvc = inject(ChannelService);
   private readonly messageSvc = inject(MessageService);
   private readonly realtime   = inject(RealtimeService);
   private readonly directory  = inject(DirectoryService);
@@ -63,23 +64,93 @@ export class ChannelDetailPageComponent implements OnInit, AfterViewInit, OnDest
   protected readonly authors      = signal<Record<string, DirectoryUser>>({});
   /** Channel members offered in the composer's @mention list. */
   protected readonly mentionCandidates = signal<DirectoryUser[]>([]);
+
+  /**
+   * The first few members, for the stacked avatars in the header (spec page 3). Reuses the list
+   * already loaded for @mentions rather than asking for members a second time.
+   */
+  protected readonly headerAvatars = computed(() => this.mentionCandidates().slice(0, 3));
   protected readonly loading      = signal(true);
+
+  /**
+   * Placeholder bubbles shown while messages load. Fixed rather than random so the skeleton
+   * does not reshuffle on every change detection pass.
+   */
+  protected readonly skeletonRows = [
+    { id: 1, me: false, width: 62 },
+    { id: 2, me: true,  width: 45 },
+    { id: 3, me: false, width: 78 },
+    { id: 4, me: false, width: 38 },
+    { id: 5, me: true,  width: 56 },
+    { id: 6, me: false, width: 70 },
+  ];
   protected readonly hasMore      = signal(false);
   /** Channel "…" info modal (About/Members). */
   protected readonly infoOpen = signal(false);
   /** The top-level message whose thread panel is open; null when closed. */
   protected readonly threadRoot = signal<MessageDto | null>(null);
-  protected readonly infoTab  = signal<'about' | 'members'>('about');
+  protected readonly infoTab  = signal<'about' | 'members' | 'files' | 'pinned'>('about');
 
-  /** Pinned messages for this channel, newest-pinned first (CF-10) — listed in the pinned dialog. */
+  /** Pinned messages for this channel, newest-pinned first (CF-10) — drives the topbar count. */
   protected readonly pinnedMessages = signal<MessageDto[]>([]);
-  /** Whether the pinned-messages dialog is open. */
-  protected readonly pinnedOpen = signal(false);
-  /** Whether the Files & media panel (right side) is open (CF-5). */
-  protected readonly filesOpen = signal(false);
+
+  /** True when the open channel is a 1-1 DM — the header then shows a person, not a channel. */
+  protected readonly isDirectMessage = computed(() => this.channel()?.type === ChannelType.Dm);
+
+  /** The DM partner's IANA timezone, or '' when unknown — their local time rides on this. */
+  private readonly partnerZone = signal('');
+
+  /**
+   * The DM partner's local time ("01:03 · Asia/Saigon"), or '' when their zone is unknown.
+   * Shown so you can see it is the middle of the night for them before sending (spec page 14).
+   */
+  protected readonly partnerLocalTime = computed(() => {
+    const zone = this.partnerZone();
+    if (!zone) return '';
+    try {
+      const time = new Intl.DateTimeFormat(undefined, {
+        hour: '2-digit', minute: '2-digit', hour12: false, timeZone: zone,
+      }).format(this.clockTick());
+      return `${time} · ${zone.split('/').pop()?.replace(/_/g, ' ')}`;
+    } catch {
+      return ''; // an unknown zone id is not worth showing a wrong time for
+    }
+  });
+
+  /** Ticks once a minute so the partner's clock stays right without a timer per render. */
+  private readonly clockTick = signal(new Date());
+
+  /** The DM partner's presence as a word, so the dot's colour is never the only signal. */
+  protected partnerPresenceLabel(): string {
+    const id = this.channel()?.otherUserId;
+    switch (id ? this.presence.getStatus(id) : 'Offline') {
+      case 'Online':       return 'Active';
+      case 'Away':         return 'Away';
+      case 'DoNotDisturb': return 'Do not disturb';
+      default:             return 'Offline';
+    }
+  }
+
+  /** Presence dot class for the DM partner. */
+  protected partnerPresence(): string {
+    const id = this.channel()?.otherUserId;
+    switch (id ? this.presence.getStatus(id) : 'Offline') {
+      case 'Online':       return 'presence-online';
+      case 'Away':         return 'presence-away';
+      case 'DoNotDisturb': return 'presence-dnd';
+      default:             return 'presence-offline';
+    }
+  }
 
   /** In a DM, the other participant's read point in ms — the "Seen" receipt (CF-15); 0 when none/not a DM. */
   protected readonly otherReadAtMs = signal(0);
+
+  /**
+   * The viewer's own read point in ms when this channel was opened — drives the "New" divider and the
+   * "N new" jump button. Captured once on open and deliberately NOT updated as they read on, so the
+   * divider stays put instead of sliding away under the cursor.
+   */
+  protected readonly myReadAtMs = signal(0);
   /** The DM "Seen" marker to pass to the message list: 0 unless this is a DM with a read point. */
   protected readonly seenAtMs = computed(() => {
     const c = this.channel();
@@ -90,6 +161,88 @@ export class ChannelDetailPageComponent implements OnInit, AfterViewInit, OnDest
   // ── In-channel search ───────────────────────────────────────────────────
   protected readonly searchMode  = signal(false);
   protected readonly searchQuery = signal('');
+
+  /** Active search filters (spec page 2, note 2): From · Has file · Date. */
+  protected readonly searchFilters = signal<SearchFilters>({});
+
+  /** Index of the highlighted result for ↑/↓/Enter navigation; -1 when nothing is selected. */
+  protected readonly searchCursor = signal(-1);
+
+  /** True when any filter is narrowing the search — a blank term still searches then. */
+  protected hasSearchFilter(): boolean {
+    const f = this.searchFilters();
+    return !!f.fromUserId || f.hasFile !== undefined || !!f.after;
+  }
+
+  /** Runs the search for a term under the current filters, or clears when there is nothing to ask. */
+  private runSearch(q: string) {
+    if (q.length === 0 && !this.hasSearchFilter()) return of([] as MessageDto[]);
+    return this.messageSvc.search(this.channelId, q, this.searchFilters())
+      .pipe(catchError(() => of([] as MessageDto[])));
+  }
+
+  /** Stores results, resets the keyboard cursor and resolves the authors shown on each row. */
+  private applySearchResults(results: MessageDto[]): void {
+    this.searchResults.set(results);
+    this.searching.set(false);
+    this.searchCursor.set(results.length ? 0 : -1);
+    this.resolveAuthors(results);
+  }
+
+  /**
+   * Toggles a search filter and re-runs the search.
+   * @param patch Fields to change; pass undefined to clear one.
+   */
+  protected setSearchFilter(patch: Partial<SearchFilters>): void {
+    this.searchFilters.update(f => {
+      const next = { ...f, ...patch };
+      // An explicit undefined means "clear", which spreading alone would not do.
+      for (const k of Object.keys(patch) as (keyof SearchFilters)[]) {
+        if (patch[k] === undefined) delete next[k];
+      }
+      return next;
+    });
+    this.searchInput$.next(this.searchQuery());
+  }
+
+  /** ISO instant seven days ago — the "Last 7 days" chip's lower bound. */
+  protected lastWeekIso(): string {
+    return new Date(Date.now() - 7 * 24 * 60 * 60_000).toISOString();
+  }
+
+  /** Clears every search filter and re-runs the query. */
+  protected clearSearchFilters(): void {
+    this.searchFilters.set({});
+    this.searchInput$.next(this.searchQuery());
+  }
+
+  /** True when a given filter chip is on, so the chip can show its state. */
+  protected isFilterOn(key: keyof SearchFilters): boolean {
+    return this.searchFilters()[key] !== undefined;
+  }
+
+  /**
+   * ↑/↓ move through results, Enter opens the highlighted one, Esc closes search
+   * (spec page 2, note 4).
+   * @param e The key event from the search input.
+   */
+  protected onSearchKeydown(e: KeyboardEvent): void {
+    const results = this.searchResults();
+    if (e.key === 'Escape') { e.preventDefault(); this.toggleSearch(); return; }
+    if (!results.length) return;
+
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      this.searchCursor.update(i => (i + 1) % results.length);
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      this.searchCursor.update(i => (i - 1 + results.length) % results.length);
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      const picked = results[this.searchCursor()];
+      if (picked) this.scrollToMessage(picked.id);
+    }
+  }
 
   /** Id of the message that should flash-highlight after a search result click. */
   protected readonly highlightedMessageId = signal<string | null>(null);
@@ -107,6 +260,21 @@ export class ChannelDetailPageComponent implements OnInit, AfterViewInit, OnDest
 
   /** Current user's id — passed to message-list for own-message highlighting. */
   protected readonly currentUserId = computed(() => this.auth.currentUser()?.id ?? '');
+
+  /** The viewer's display name, for the welcome screen's greeting. */
+  protected readonly currentUserName = computed(() => this.auth.currentUser()?.fullName ?? '');
+
+  /** Unread per channel, shared via ChannelService — the welcome screen's summary reads it. */
+  protected readonly unreadMap = this.channelSvc.unreadMap;
+
+  /**
+   * Opens a channel from the welcome screen.
+   * @param channelId Channel to open.
+   */
+  protected openChannelById(channelId: string): void {
+    this.channelSvc.selectChannel(channelId);
+    this.channelSvc.showChatPane();
+  }
 
   /** Whether a channel is currently selected (drives the empty state). */
   protected readonly hasSelection = computed(() => !!this.channelSvc.selectedId());
@@ -161,6 +329,11 @@ export class ChannelDetailPageComponent implements OnInit, AfterViewInit, OnDest
     // Subscribe to realtime ONCE — all filters read this.channelId at event time.
     this.subscribeRealtime();
     this.subscribeReadTracking();
+    this.subscribeNetwork();
+
+    // One timer for the partner's clock, not one per render. A minute is the display precision.
+    const clock = setInterval(() => this.clockTick.set(new Date()), 60_000);
+    this.destroyRef.onDestroy(() => clearInterval(clock));
 
     // Full-history search runs server-side (not just loaded messages). Debounced so typing is cheap;
     // switchMap drops a stale request when a newer keystroke arrives.
@@ -168,15 +341,10 @@ export class ChannelDetailPageComponent implements OnInit, AfterViewInit, OnDest
       map(q => q.trim()),
       distinctUntilChanged(),
       debounceTime(250),
-      tap(q => this.searching.set(q.length > 0)),
-      switchMap(q => q.length === 0 ? of([] as MessageDto[])
-        : this.messageSvc.search(this.channelId, q).pipe(catchError(() => of([] as MessageDto[])))),
+      tap(q => this.searching.set(q.length > 0 || this.hasSearchFilter())),
+      switchMap(q => this.runSearch(q)),
       takeUntilDestroyed(this.destroyRef),
-    ).subscribe(results => {
-      this.searchResults.set(results);
-      this.searching.set(false);
-      this.resolveAuthors(results);
-    });
+    ).subscribe(results => this.applySearchResults(results));
 
     // The open channel is app state (ChannelService.selectedId), not a URL param — the URL
     // stays /{orgAlias}/channels. React to selection changes to load the chosen channel.
@@ -261,22 +429,9 @@ export class ChannelDetailPageComponent implements OnInit, AfterViewInit, OnDest
     call.subscribe({ error: () => { this.messages.set(beforeMsgs); this.pinnedMessages.set(beforePinned); } });
   }
 
-  /** Jumps the message list to a pinned message and closes the dialog. @param messageId Message id. */
-  protected jumpToPinned(messageId: string): void {
-    this.pinnedOpen.set(false);
-    this.scrollToMessage(messageId);
-  }
-
-  /** Jumps to the message an attachment belongs to and closes the Files panel. @param messageId Message id. */
+  /** Jumps to the message a file, link or pin belongs to. @param messageId Message id. */
   protected jumpToAttachment(messageId: string): void {
-    this.filesOpen.set(false);
     this.scrollToMessage(messageId);
-  }
-
-  /** Unpins a message straight from the pinned dialog; closes it if that was the last pin. @param messageId Message id. */
-  protected unpinFromBar(messageId: string): void {
-    this.onTogglePin({ messageId, pin: false });
-    if (this.pinnedMessages().length === 0) this.pinnedOpen.set(false);
   }
 
   /** Adds/removes a message in the pinned bar (newest-pinned first). @param messageId Message id. @param pin Whether it is now pinned. */
@@ -293,7 +448,11 @@ export class ChannelDetailPageComponent implements OnInit, AfterViewInit, OnDest
   /** Opens the thread panel for a message. @param messageId Top-level message id. */
   protected openThread(messageId: string): void {
     const root = this.messages().find(m => m.id === messageId);
-    if (root) this.threadRoot.set(root);
+    if (!root) return;
+    // One panel at a time (spec page 15, note 4): Details and Thread are the same width and
+    // together left the chat about 240px on a 1280px screen.
+    this.infoOpen.set(false);
+    this.threadRoot.set(root);
   }
 
   /** Updates the thread summary on the root message after a reply is posted. @param e parentId + new count. */
@@ -311,15 +470,97 @@ export class ChannelDetailPageComponent implements OnInit, AfterViewInit, OnDest
     clearTimeout(this.typingTimer ?? undefined);
     this.realtime.stopTyping(this.channelId);
     const replyToId = this.replyingTo()?.id;
-    this.messageSvc.send(this.channelId, {
+    this.replyingTo.set(null);
+    this.postMessage({
       body: payload.body, format: payload.format, mentionedUserIds: payload.mentionedUserIds, replyToId,
       attachments: payload.attachments,
-    }).subscribe(msg => {
-      this.messages.update(prev => mergeMessages(prev, [msg], 'replace'));
-      this.resolveAuthors([msg]);
     });
-    this.replyingTo.set(null);
   }
+
+  /**
+   * Posts a message optimistically: the bubble appears at once as 'sending', is replaced by the server's
+   * copy on success, and is left in place as 'failed' with a Retry action otherwise — so a send that
+   * does not reach the server is visible instead of silently vanishing.
+   * @param req The message to post.
+   */
+  private postMessage(req: PostMessageRequest): void {
+    const channelId = this.channelId;
+    // The pending row carries the idempotency key as its id, so a Retry reuses the same key and a send
+    // the server did commit (but whose response was lost) comes back as the original message, not a copy.
+    const clientMessageId = req.clientMessageId ?? crypto.randomUUID();
+    const pending: MessageDto = {
+      id: clientMessageId, channelId, parentId: null, replyToId: req.replyToId ?? null,
+      forwardedFromId: null, authorId: this.currentUserId(), body: req.body, format: req.format,
+      mentions: req.mentionedUserIds ?? [], reactions: [], attachments: [], editedAt: null,
+      createdAt: new Date().toISOString(), sendState: 'sending',
+    };
+    this.messages.update(prev => mergeMessages(prev, [pending], 'replace'));
+
+    this.messageSvc.send(channelId, { ...req, clientMessageId }).subscribe({
+      next: msg => {
+        if (channelId !== this.channelId) return;
+        this.messages.update(prev => mergeMessages(prev.filter(m => m.id !== clientMessageId), [msg], 'replace'));
+        this.resolveAuthors([msg]);
+      },
+      error: () => {
+        if (channelId !== this.channelId) return;
+        this.failedSends.set(clientMessageId, { ...req, clientMessageId });
+        // Offline is not a failure the user has to act on — it is a wait. Queued messages go out
+        // in order as soon as the network is back (spec page 17, note 3).
+        const state = this.isOffline() ? 'queued' as const : 'failed' as const;
+        this.messages.update(prev =>
+          prev.map(m => (m.id === clientMessageId ? { ...m, sendState: state } : m)));
+      },
+    });
+  }
+
+  /** Requests still unsent, keyed by the pending row's id, so Retry can post them again unchanged. */
+  private readonly failedSends = new Map<string, PostMessageRequest>();
+
+  /** True while the browser reports no network — queued sends wait instead of showing an error. */
+  private isOffline(): boolean {
+    return this.document.defaultView?.navigator.onLine === false;
+  }
+
+  /**
+   * Re-sends everything queued while offline, oldest first, so the channel reads in the order it
+   * was typed. Each send keeps its original idempotency key, so anything the server already took
+   * comes back as the original message rather than a duplicate.
+   */
+  private flushQueue(): void {
+    const queued = this.messages().filter(m => m.sendState === 'queued');
+    for (const m of queued) {
+      const req = this.failedSends.get(m.id);
+      if (!req) continue;
+      this.failedSends.delete(m.id);
+      this.messages.update(prev => prev.filter(x => x.id !== m.id));
+      this.postMessage(req);
+    }
+  }
+
+  /**
+   * Re-sends a message that failed, reusing its original idempotency key.
+   * @param pendingId Id of the failed pending row.
+   */
+  protected retrySend(pendingId: string): void {
+    const req = this.failedSends.get(pendingId);
+    if (!req) return;
+    this.failedSends.delete(pendingId);
+    this.messages.update(prev => prev.filter(m => m.id !== pendingId));
+    this.postMessage(req);
+  }
+
+  /**
+   * Drops a failed message without sending it.
+   * @param pendingId Id of the failed pending row.
+   */
+  protected discardSend(pendingId: string): void {
+    this.failedSends.delete(pendingId);
+    this.messages.update(prev => prev.filter(m => m.id !== pendingId));
+  }
+
+  /** Returns to the channel list on a phone (no effect on wider screens, where the button is hidden). */
+  protected backToList(): void { this.channelSvc.showListPane(); }
 
   /** Starts a quote-reply to a message. @param messageId Message to quote. */
   protected startReply(messageId: string): void {
@@ -388,10 +629,23 @@ export class ChannelDetailPageComponent implements OnInit, AfterViewInit, OnDest
     this.typingTimer = setTimeout(() => this.realtime.stopTyping(this.channelId), 2_000);
   }
 
-  /** Toggles the members panel. */
-  /** Opens the channel info modal on a given tab. @param tab 'about' | 'members'. */
-  protected openInfo(tab: 'about' | 'members'): void {
+  /**
+   * Opens the Details panel on a given tab. Always opens: the callers are the channel title,
+   * the member pill and the pinned count, each of which means "show me this".
+   * @param tab The tab to show.
+   */
+  protected openInfo(tab: 'about' | 'members' | 'files' | 'pinned'): void {
     this.infoTab.set(tab);
+    this.infoOpen.set(true);
+  }
+
+  /**
+   * Toggles the Details panel from the topbar button. Separate from {@link openInfo} because this
+   * one is a toggle with aria-expanded — pressing it again has to close the panel.
+   */
+  protected toggleInfo(): void {
+    if (this.infoOpen()) { this.infoOpen.set(false); return; }
+    this.infoTab.set('about');
     this.infoOpen.set(true);
   }
 
@@ -441,6 +695,8 @@ export class ChannelDetailPageComponent implements OnInit, AfterViewInit, OnDest
     if (!this.searchMode()) {
       this.searchQuery.set('');
       this.searchResults.set([]);
+      this.searchFilters.set({});
+      this.searchCursor.set(-1);
       this.searchInput$.next('');
     }
   }
@@ -538,9 +794,9 @@ export class ChannelDetailPageComponent implements OnInit, AfterViewInit, OnDest
     this.searchMode.set(false);
     this.searchQuery.set('');
     this.pinnedMessages.set([]);
-    this.pinnedOpen.set(false);
-    this.filesOpen.set(false);
     this.otherReadAtMs.set(0);
+    this.myReadAtMs.set(0);
+    this.partnerZone.set('');
   }
 
   private initChannel(id: string): void {
@@ -575,6 +831,8 @@ export class ChannelDetailPageComponent implements OnInit, AfterViewInit, OnDest
         if (channelId === this.channelId) {
           const other = members.find(m => m.userId !== me);
           this.otherReadAtMs.set(other?.lastReadAt ? Date.parse(other.lastReadAt) : 0);
+          const mine = members.find(m => m.userId === me);
+          this.myReadAtMs.set(mine?.lastReadAt ? Date.parse(mine.lastReadAt) : 0);
         }
         const ids = members.map(m => m.userId).filter(id => id !== me);
         return ids.length ? this.directory.getUsers(ids) : of([] as DirectoryUser[]);
@@ -594,6 +852,8 @@ export class ChannelDetailPageComponent implements OnInit, AfterViewInit, OnDest
         this.resolveAuthors(ch.groupMemberIds.map(id => ({ authorId: id } as MessageDto)));
       } else if (ch.type === ChannelType.Dm && ch.otherUserId) {
         this.resolveAuthors([{ authorId: ch.otherUserId } as MessageDto]);
+        this.directory.getUserTimezone(ch.otherUserId)
+          .subscribe(zone => this.partnerZone.set(zone ?? ''));
       }
     });
   }
@@ -656,6 +916,15 @@ export class ChannelDetailPageComponent implements OnInit, AfterViewInit, OnDest
     this.loadMessages();
   }
 
+  /** Flushes anything typed while offline as soon as the browser reports a network again. */
+  private subscribeNetwork(): void {
+    const view = this.document.defaultView;
+    if (!view) return;
+    const onOnline = () => this.flushQueue();
+    view.addEventListener('online', onOnline);
+    this.destroyRef.onDestroy(() => view.removeEventListener('online', onOnline));
+  }
+
   /** Nudged whenever the newest visible message may have changed; debounced into one markRead call. */
   private readonly readTrigger = new Subject<void>();
 
@@ -685,7 +954,8 @@ export class ChannelDetailPageComponent implements OnInit, AfterViewInit, OnDest
   /** Sends the newest message's time as the read point, if anything changed and the user can read it. */
   private markRead(): void {
     const channelId = this.channelId;
-    const newest    = this.messages().at(-1);
+    // Pending/failed rows carry a browser clock time and no server identity — never a read point.
+    const newest    = this.messages().filter(m => !m.sendState).at(-1);
     if (!channelId || !newest || !this.canPost() || this.document.visibilityState !== 'visible') return;
     if (this.lastSentRead[channelId] === newest.createdAt) return;
     this.lastSentRead[channelId] = newest.createdAt;

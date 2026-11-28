@@ -22,6 +22,8 @@ describe('MessageInputComponent', () => {
     body: { (): string; set(v: string): void };
     codeMode: { (): boolean; set(v: boolean): void };
     codeLang: { (): string; set(v: string): void };
+    formatOpen: () => boolean;
+    toggleFormatBar(): void;
     limitHit: () => boolean;
     canSend: () => boolean;
     remaining: () => number;
@@ -317,6 +319,40 @@ describe('MessageInputComponent', () => {
       inner().submit();
 
       expect(inner().limitHit()).toBeFalse();
+    });
+  });
+
+  /**
+   * The B/I/S bar is collapsed behind "Aa". Its exit control for code mode lives on that bar, so
+   * entering code mode by typing ``` must reveal it — otherwise there is no way back out.
+   */
+  describe('formatting bar visibility', () => {
+    const bar = () => fixture.nativeElement.querySelector('.composer-toolbar');
+
+    it('is hidden until "Aa" is pressed', () => {
+      expect(bar()).toBeNull();
+      expect(inner().formatOpen()).toBeFalse();
+    });
+
+    it('shows and hides on "Aa"', () => {
+      inner().toggleFormatBar();
+      fixture.detectChanges();
+      expect(bar()).not.toBeNull();
+
+      inner().toggleFormatBar();
+      fixture.detectChanges();
+      expect(bar()).toBeNull();
+    });
+
+    it('reveals itself when ``` opens code mode, so its exit control is reachable', () => {
+      const ta = fixture.nativeElement.querySelector('textarea') as HTMLTextAreaElement;
+      ta.value = '```';
+      ta.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+
+      expect(inner().codeMode()).toBeTrue();
+      expect(inner().formatOpen()).toBeTrue();
+      expect(bar()).not.toBeNull();
     });
   });
 

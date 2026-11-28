@@ -3,6 +3,7 @@ import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { of, switchMap } from 'rxjs';
 import { AttachmentDto, AttachmentKind } from '../../models/message.model';
 import { AttachmentUrlService } from '../../services/attachment-url.service';
+import { ImageViewerService } from '../../core/services/image-viewer.service';
 
 /**
  * Renders one message attachment (CF-5): an inline image/video, or a download chip for other files.
@@ -17,11 +18,17 @@ import { AttachmentUrlService } from '../../services/attachment-url.service';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AttachmentViewComponent {
-  private readonly urls = inject(AttachmentUrlService);
+  private readonly urls   = inject(AttachmentUrlService);
+  private readonly viewer = inject(ImageViewerService);
 
   readonly attachment = input.required<AttachmentDto>();
   /** Compact mode for the Files panel (smaller thumbnails). */
   readonly compact = input(false);
+  /**
+   * Every image in the same message, so the viewer can page between them. Defaults to this
+   * attachment alone, which is what the Files panel wants — its items are unrelated to each other.
+   */
+  readonly siblings = input<AttachmentDto[]>([]);
 
   readonly AttachmentKind = AttachmentKind;
 
@@ -41,10 +48,18 @@ export class AttachmentViewComponent {
   protected readonly sizeLabel = computed(() => formatBytes(this.attachment().size));
 
   /**
-   * Opens/downloads the file. For a file chip the preview URL is never rendered, so the signal may still
-   * be empty — resolve it on demand, then navigate. Opened in a new tab; presigned URLs are short-lived.
+   * Opens the attachment. An image goes to the full-screen viewer (spec page 18) — opening it in
+   * a browser tab meant leaving the app, which on a phone is a one-way trip through history.
+   * Other kinds download: the preview URL is never rendered for a chip, so resolve it on demand.
+   * @param e The originating click, used to return focus to this thumbnail on close.
    */
-  protected open(): void {
+  protected open(e?: Event): void {
+    if (this.attachment().kind === AttachmentKind.Image) {
+      const images = this.siblings().length ? this.siblings() : [this.attachment()];
+      const index = Math.max(0, images.findIndex(a => a.id === this.attachment().id));
+      this.viewer.open(images, index, (e?.currentTarget as HTMLElement) ?? null);
+      return;
+    }
     const ready = this.downloadUrl();
     if (ready) { this.navigate(ready); return; }
     this.urls.get(this.fileId()).subscribe(url => { if (url) this.navigate(url); });

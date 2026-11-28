@@ -53,6 +53,12 @@ export interface MessageDto {
   replyCount?: number;
   /** Newest reply time, for the "N replies · 2m ago" hint; null when none. */
   lastReplyAt?: string | null;
+  /**
+   * Client-side delivery state for the sender's own optimistic row; absent on anything the server sent.
+   * 'sending' renders a muted "Sending" label, 'queued' a clock ("will send when online"), and
+   * 'failed' a dashed red bubble with Retry.
+   */
+  sendState?: 'sending' | 'queued' | 'failed';
 }
 
 /** One uploaded file attached to a new message (mirrors HUB.Chat.Application...AttachmentInput). */
@@ -179,4 +185,16 @@ export interface ReactionGroup {
 export interface ReactionToggle {
   messageId: string;
   emoji: string;
+}
+
+/** Narrowing options for in-channel search (screen spec page 2, note 2). */
+export interface SearchFilters {
+  /** Only messages by this author id. */
+  fromUserId?: string;
+  /** True for messages carrying an attachment, false for those without. */
+  hasFile?: boolean;
+  /** ISO instant — only messages at or after it. */
+  after?: string;
+  /** ISO instant — only messages before it. */
+  before?: string;
 }

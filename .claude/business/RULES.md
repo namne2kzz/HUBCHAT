@@ -17,6 +17,7 @@ Rule bắt buộc — **đọc trước khi tạo/sửa bất kỳ `.dod.md` ho�
 ├── presence.dod.md             # online/typing/unread (P2)
 ├── notifications.dod.md        # mention/digest (P2)
 ├── media.dod.md                # file/attachment MinIO (P2)
+├── calendar.dod.md             # lịch + ghi chú + nhắc lịch (tab Calendar)
 ├── meeting.dod.md              # audio/video/screen share (P4)
 └── integration-dashboard.dod.md # SSO + pull data DASHBOARD
 ```

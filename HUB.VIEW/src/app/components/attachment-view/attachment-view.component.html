@@ -1,7 +1,7 @@
 @let att = attachment();
 
 @if (att.kind === AttachmentKind.Image && !loadError()) {
-  <button type="button" class="att-media att-image" [class.att-compact]="compact()" (click)="open()" title="Open image">
+  <button type="button" class="att-media att-image" [class.att-compact]="compact()" (click)="open($event)" title="Open image">
     @if (downloadUrl()) {
       <img [src]="downloadUrl()" [alt]="att.name" loading="lazy" (error)="loadError.set(true)" />
     } @else {

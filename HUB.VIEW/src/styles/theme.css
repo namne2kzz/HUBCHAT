@@ -30,7 +30,9 @@
   /* The step the ramp was missing: --gray-500 is only 4.43:1 on white, below AA. */
   --gray-600:  #6B6B67;
   --gray-700:  #52524E;
+  --gray-750:  #46463F;
   --gray-800:  #3A3A37;
+  --gray-850:  #302F2D;
   --gray-900:  #262624;
   --ink:       #171716;
   --gray-1000: #0B0B0A;
@@ -52,6 +54,28 @@
   --state-warning: #D97706;
   --state-danger:  #D92D20;
 
+  /* Typography scale (screen spec, trang 17): 26 / 16 / 15 / 13 / 11.
+     Mobile dung 16px cho body de iOS khong tu phong to khi focus vao input. */
+  --fs-title:   1.625rem;   /* 26 - tieu de man hinh */
+  --fs-heading: 1rem;       /* 16 - tieu de khu vuc */
+  --fs-body:    0.9375rem;  /* 15 - noi dung tin nhan */
+  --fs-meta:    0.8125rem;  /* 13 - gio gui, chu thich */
+  --fs-label:   0.6875rem;  /* 11 - nhan nhom viet hoa */
+  --lh-body:    1.45;
+
+  /* Layout + motion - khong phu thuoc theme (chat redesign) */
+  /* Do dai dong doc trong khung chat. Grows with the window instead of staying at 820px:
+     on a 1536px pane that left 354px dead on each side. The 1400px ceiling keeps a line from
+     getting too long to scan on an ultrawide. */
+  --reading-max: min(1400px, 92%);
+  --touch:       44px;    /* vung bam toi thieu tren mobile */
+  --dur-fast:    120ms;   /* hover / press */
+  --dur-base:    180ms;   /* tin nhan moi xuat hien */
+  --dur-sheet:   260ms;   /* bottom sheet / drawer */
+  --dur-page:    280ms;   /* chuyen man tren mobile */
+  --ease-out:    cubic-bezier(0.2, 0, 0, 1);
+  --ease-sheet:  cubic-bezier(0.32, 0.72, 0, 1);
+
   /* Shape - khong phu thuoc theme */
   --radius-xs: 6px;
   --radius-sm: 8px;
@@ -69,7 +93,9 @@
   color-scheme: light;
 
   /* Nen */
-  --bg-app:       var(--gray-0);
+  /* gray-25, not gray-0: --bg-surface is white, and when the app behind it was white too a
+     dialog had no surface of its own — only its border separated it from the page. */
+  --bg-app:       var(--gray-25);
   --bg-surface:   var(--gray-0);
   --bg-surface-2: var(--gray-50);
   --bg-sunken:    var(--gray-25);
@@ -98,13 +124,16 @@
   /* Ink, not white: white on --orange-500 is 2.87:1 while ink is 6.26:1, and dark mode
      already uses ink here. Keeps the brand orange untouched. */
   --accent-contrast: var(--ink);
-  --accent-gradient: var(--orange-500);
+  /* A real gradient: the spec reserves it for the logo, the FAB and Send, and a flat
+     colour here meant none of those ever showed one. */
+  --accent-gradient: linear-gradient(135deg, var(--orange-400) 0%, var(--orange-600) 100%);
 
   /* Bong bong chat - minh = cam (diu bot cho do choi), doi phuong = xam nhat */
-  --bubble-me-bg:       color-mix(in srgb, var(--orange-500) 88%, #ffffff);
-  /* Ink for the same reason as --accent-contrast: white on this orange is 2.57:1, ink 6.99:1.
-     Dark mode already sends ink here. */
-  --bubble-me-text:     var(--ink);
+  /* orange-700, not a lightened orange-500: the redesign measured white on this at 5.5:1 (AA),
+     where ink-on-orange-500 passed contrast but read as a loud block. Deeper + white is calmer. */
+  --bubble-me-bg:       var(--orange-700);
+
+  --bubble-me-text:     var(--gray-0);
   --bubble-me-border:   transparent;
   --bubble-them-bg:     var(--gray-50);
   --bubble-them-text:   var(--ink);
@@ -124,6 +153,9 @@
   --success-soft:  rgba(14, 159, 110, 0.10);
   --warning:       var(--state-warning);
   --warning-soft:  rgba(217, 119, 6, 0.12);
+  /* Text on --warning-soft. --warning itself is tuned for icons and dots and only reaches
+     2.69:1 as body text on that tint; this measures 5.98:1. */
+  --warning-text:  #92400E;
   --danger:        var(--state-danger);
   --danger-text:   var(--state-danger);
   --danger-soft:   #FEF2F1;
@@ -153,7 +185,9 @@
   color-scheme: dark;
 
   --bg-app:       var(--ink);
-  --bg-surface:   var(--gray-900);
+  /* gray-850, not gray-900: a raised surface has to read as raised. When both were
+     gray-900 the selected segment of a segmented control was invisible against its track. */
+  --bg-surface:   var(--gray-850);
   --bg-surface-2: var(--gray-900);
   --bg-sunken:    var(--gray-1000);
   --bg-hover:     rgba(255, 255, 255, 0.055);
@@ -165,7 +199,9 @@
      it and did not render at all. Measured in the browser: 3 invisible rules in the status
      dialog alone. gray-800 is the next step up and stays subtle. */
   --border:        var(--gray-800);
-  --border-strong: var(--gray-700);
+  /* gray-750, not gray-700: two stops above --border drew a hard edge on every input
+     and card inside a dialog. One stop keeps them separable but soft. */
+  --border-strong: var(--gray-750);
 
   --text-primary:   var(--gray-25);
   --text-secondary: var(--gray-200);
@@ -178,10 +214,12 @@
   --accent-subtle:   #3A2116;
   --accent-text:     var(--orange-300);
   --accent-contrast: var(--ink);
-  --accent-gradient: var(--orange-400);
+  --accent-gradient: linear-gradient(135deg, var(--orange-300) 0%, var(--orange-500) 100%);
 
-  --bubble-me-bg:       color-mix(in srgb, var(--orange-400) 86%, #000000);
-  --bubble-me-text:     var(--ink);
+  /* #B8410C from the redesign tokens: white on it is 5.5:1. */
+  --bubble-me-bg:       #B8410C;
+
+  --bubble-me-text:     var(--gray-0);
   --bubble-me-border:   transparent;
   --bubble-them-bg:     var(--gray-900);
   --bubble-them-text:   var(--gray-25);
@@ -197,8 +235,13 @@
   --success-soft:  rgba(14, 159, 110, 0.16);
   --warning:       var(--state-warning);
   --warning-soft:  rgba(217, 119, 6, 0.18);
+  /* Light amber here, not the dark one: on the dark tint it measures 8.43:1 (the shared
+     --warning reached only 4.42:1). */
+  --warning-text:  #FBBF24;
   --danger:        #F0645A;
-  --danger-text:   #F0645A;
+  /* Lighter than --danger: measured, not guessed. #F0645A reads 4.25:1 on --bg-surface
+     (#302F2D), under AA; this clears it on both dark surfaces (5.08:1 / 5.76:1). */
+  --danger-text:   #F47C73;
   --danger-soft:   rgba(240, 100, 90, 0.14);
   --danger-border: rgba(240, 100, 90, 0.32);
   --info:          var(--gray-400);
@@ -226,14 +269,18 @@
   color-scheme: dark;
 
   --bg-app:       var(--gray-1000);
-  --bg-surface:   var(--gray-900);
+  /* gray-850, not gray-900: a raised surface has to read as raised. When both were
+     gray-900 the selected segment of a segmented control was invisible against its track. */
+  --bg-surface:   var(--gray-850);
   --bg-surface-2: var(--gray-900);
   --bg-sunken:    var(--gray-1000);
   --bg-hover:     rgba(255, 255, 255, 0.06);
   --bg-active:    var(--gray-900);
 
   --border:        var(--gray-800);
-  --border-strong: var(--gray-700);
+  /* gray-750, not gray-700: two stops above --border drew a hard edge on every input
+     and card inside a dialog. One stop keeps them separable but soft. */
+  --border-strong: var(--gray-750);
 
   --text-primary:   var(--gray-25);
   --text-secondary: var(--gray-200);
@@ -246,13 +293,191 @@
   --accent-subtle:   #3A2116;
   --accent-text:     var(--orange-400);
   --accent-contrast: var(--gray-0);
-  --accent-gradient: var(--orange-500);
+  --accent-gradient: linear-gradient(135deg, var(--orange-400) 0%, var(--orange-600) 100%);
 
   --avatar-bg: var(--gray-800);
   --avatar-fg: var(--gray-25);
 
   --danger:        #F0645A;
-  --danger-text:   #F0645A;
+  /* Lighter than --danger: measured, not guessed. #F0645A reads 4.25:1 on --bg-surface
+     (#302F2D), under AA; this clears it on both dark surfaces (5.08:1 / 5.76:1). */
+  --danger-text:   #F47C73;
   --danger-soft:   rgba(240, 100, 90, 0.14);
   --danger-border: rgba(240, 100, 90, 0.32);
+}
+
+/* ----------------------------------------------------------------------------
+   5. EVENT COLOURS - bang mau cho calendar event (token EVENT_COLORS).
+   Hai sac do cho moi mau: -fg cho chu/cham/vien trai, -bg cho nen nhat (all-day bar).
+   Khai bao o day de component khong hardcode hex.
+   ---------------------------------------------------------------------------- */
+:root,
+:root[data-theme="light"] {
+  --evt-blue-fg:   #1D4ED8;
+  --evt-blue-bg:   #DBEAFE;
+  --evt-green-fg:  #047857;
+  --evt-green-bg:  #D1FAE5;
+  --evt-amber-fg:  #B45309;
+  --evt-amber-bg:  #FEF3C7;
+  --evt-red-fg:    #B91C1C;
+  --evt-red-bg:    #FEE2E2;
+  --evt-purple-fg: #6D28D9;
+  --evt-purple-bg: #EDE9FE;
+  --evt-slate-fg:  #475569;
+  --evt-slate-bg:  #E2E8F0;
+}
+
+:root[data-theme="dark"] {
+  /* Sang hon o dark de dat tuong phan tren nen toi; -bg thanh lop phu mo. */
+  --evt-blue-fg:   #93C5FD;
+  --evt-blue-bg:   rgba(59, 130, 246, 0.20);
+  --evt-green-fg:  #6EE7B7;
+  --evt-green-bg:  rgba(16, 185, 129, 0.20);
+  --evt-amber-fg:  #FCD34D;
+  --evt-amber-bg:  rgba(245, 158, 11, 0.20);
+  --evt-red-fg:    #FCA5A5;
+  --evt-red-bg:    rgba(239, 68, 68, 0.20);
+  --evt-purple-fg: #C4B5FD;
+  --evt-purple-bg: rgba(139, 92, 246, 0.22);
+  --evt-slate-fg:  #CBD5E1;
+  --evt-slate-bg:  rgba(148, 163, 184, 0.20);
+}
+
+/* ----------------------------------------------------------------------------
+   6. REDUCED MOTION - moi hieu ung chi con mo dan, toi da 120ms.
+   ---------------------------------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-base:  1ms;
+    --dur-sheet: 120ms;
+    --dur-page:  120ms;
+  }
+}
+
+/* ----------------------------------------------------------------------------
+   6. ACCENT PALETTES - html[data-accent], doc lap voi html[data-theme].
+   Giong DASHBOARD: theme quyet dinh be mat, accent quyet dinh mau nhan duy nhat.
+   Khong co thuoc tinh = cam (orange), mac dinh cua NHub.
+
+   Moi accent khai bao RIENG hai muc muc:
+     --accent-contrast : chu tren nen --accent dac (nut Send, badge).
+     --accent-text     : chu accent tren nen nhat (--accent-soft / be mat).
+   Hai gia tri nay do thuc te, khong ke thua: trang tren accent sang cua dark mode
+   chi dat 2.7-3.7:1, nen cac accent sang phai dung muc toi.
+   ---------------------------------------------------------------------------- */
+
+/* ── Blue ─────────────────────────────────────────────────────────────────── */
+:root[data-accent="blue"], :root[data-theme="light"][data-accent="blue"] {
+  --accent:          #1D4ED8;   /* white on it: 6.70:1 */
+  --accent-hover:    #1E40AF;
+  --accent-soft:     #DBE6FB;
+  --accent-subtle:   #EFF4FE;
+  --accent-text:     #1D4ED8;   /* on --accent-subtle: 6.08:1 · on white: 6.70:1 */
+  --accent-contrast: #FFFFFF;   /* 6.70:1, vs ink 2.68:1 */
+  --accent-gradient: linear-gradient(135deg, #3B82F6 0%, #1D4ED8 100%);
+  --bubble-me-bg:    #1E40AF;   /* white on it: 8.72:1 */
+  --bubble-me-text:  #FFFFFF;
+  --badge:           #1D4ED8;
+}
+:root[data-theme="dark"][data-accent="blue"] {
+  --accent:          #3B82F6;
+  --accent-hover:    #60A5FA;
+  --accent-soft:     #16243C;
+  --accent-subtle:   #16243C;
+  --accent-text:     #60A5FA;   /* on --accent-soft: 6.11:1 · on surface: 5.96:1 */
+  --accent-contrast: #171716;   /* ink 4.88:1; white would be only 3.68:1 */
+  --accent-gradient: linear-gradient(135deg, #60A5FA 0%, #2563EB 100%);
+  --bubble-me-bg:    #1D4ED8;   /* white on it: 6.70:1 */
+  --bubble-me-text:  #FFFFFF;
+  --badge:           #3B82F6;
+}
+
+/* ── Violet ───────────────────────────────────────────────────────────────── */
+:root[data-accent="violet"], :root[data-theme="light"][data-accent="violet"] {
+  --accent:          #6D28D9;   /* white on it: 7.10:1 */
+  --accent-hover:    #5B21B6;
+  --accent-soft:     #E6DCFC;
+  --accent-subtle:   #F3EEFE;
+  --accent-text:     #6D28D9;   /* on --accent-subtle: 6.25:1 · on white: 7.10:1 */
+  --accent-contrast: #FFFFFF;   /* 7.10:1, vs ink 2.53:1 */
+  --accent-gradient: linear-gradient(135deg, #8B5CF6 0%, #6D28D9 100%);
+  --bubble-me-bg:    #5B21B6;   /* white on it: 8.98:1 */
+  --bubble-me-text:  #FFFFFF;
+  --badge:           #6D28D9;
+}
+:root[data-theme="dark"][data-accent="violet"] {
+  --accent:          #A78BFA;
+  --accent-hover:    #C4B5FD;
+  --accent-soft:     #241741;
+  --accent-subtle:   #241741;
+  --accent-text:     #C4B5FD;   /* on --accent-soft: 8.93:1 · on surface: 8.21:1 */
+  --accent-contrast: #171716;   /* ink 6.59:1; white would be only 2.72:1 */
+  --accent-gradient: linear-gradient(135deg, #C4B5FD 0%, #8B5CF6 100%);
+  --bubble-me-bg:    #6D28D9;   /* white on it: 7.10:1 */
+  --bubble-me-text:  #FFFFFF;
+  --badge:           #A78BFA;
+}
+
+/* ── Green ────────────────────────────────────────────────────────────────── */
+:root[data-accent="green"], :root[data-theme="light"][data-accent="green"] {
+  --accent:          #15803D;   /* white on it: 5.02:1 */
+  --accent-hover:    #166534;
+  --accent-soft:     #D6EDDD;
+  --accent-subtle:   #EAF7EE;
+  --accent-text:     #15803D;   /* on --accent-subtle: 4.55:1 · on white: 5.02:1 */
+  --accent-contrast: #FFFFFF;   /* 5.02:1, vs ink 3.58:1 */
+  --accent-gradient: linear-gradient(135deg, #22C55E 0%, #15803D 100%);
+  --bubble-me-bg:    #166534;   /* white on it: 7.13:1 */
+  --bubble-me-text:  #FFFFFF;
+  --badge:           #15803D;
+}
+:root[data-theme="dark"][data-accent="green"] {
+  --accent:          #4ADE80;
+  --accent-hover:    #86EFAC;
+  --accent-soft:     #12301D;
+  --accent-subtle:   #12301D;
+  --accent-text:     #86EFAC;   /* on --accent-soft: 10.20:1 · on surface: 10.80:1 */
+  --accent-contrast: #171716;   /* ink 10.30:1; white would be only 1.74:1 */
+  --accent-gradient: linear-gradient(135deg, #86EFAC 0%, #22C55E 100%);
+  --bubble-me-bg:    #15803D;   /* white on it: 5.02:1 */
+  --bubble-me-text:  #FFFFFF;
+  --badge:           #4ADE80;
+}
+
+/* ── Rose ─────────────────────────────────────────────────────────────────── */
+:root[data-accent="rose"], :root[data-theme="light"][data-accent="rose"] {
+  --accent:          #BE123C;   /* white on it: 6.29:1 */
+  --accent-hover:    #9F1239;
+  --accent-soft:     #FBDDE4;
+  --accent-subtle:   #FDF0F3;
+  --accent-text:     #BE123C;   /* on --accent-subtle: 5.67:1 · on white: 6.29:1 */
+  --accent-contrast: #FFFFFF;   /* 6.29:1, vs ink 2.85:1 */
+  --accent-gradient: linear-gradient(135deg, #F43F5E 0%, #BE123C 100%);
+  --bubble-me-bg:    #9F1239;   /* white on it: 8.02:1 */
+  --bubble-me-text:  #FFFFFF;
+  --badge:           #BE123C;
+}
+:root[data-theme="dark"][data-accent="rose"] {
+  --accent:          #FB7185;
+  --accent-hover:    #FDA4AF;
+  --accent-soft:     #3B1420;
+  --accent-subtle:   #3B1420;
+  --accent-text:     #FDA4AF;   /* on --accent-soft: 8.50:1 · on surface: 8.02:1 */
+  --accent-contrast: #171716;   /* ink 6.67:1; white would be only 2.69:1 */
+  --accent-gradient: linear-gradient(135deg, #FDA4AF 0%, #F43F5E 100%);
+  --bubble-me-bg:    #BE123C;   /* white on it: 6.29:1 */
+  --bubble-me-text:  #FFFFFF;
+  --badge:           #FB7185;
+}
+
+/* The rail is always dark (see section 4), so an accent there needs the dark-mode
+   value whatever the page theme is — otherwise the active tab goes invisible. */
+:root[data-accent="blue"] .rail, :root[data-accent="blue"] .surface-inverse   { --accent: #3B82F6; --accent-text: #60A5FA; --accent-soft: #16243C; --accent-subtle: #16243C; --accent-contrast: #171716; }
+:root[data-accent="violet"] .rail, :root[data-accent="violet"] .surface-inverse { --accent: #A78BFA; --accent-text: #C4B5FD; --accent-soft: #241741; --accent-subtle: #241741; --accent-contrast: #171716; }
+:root[data-accent="green"] .rail, :root[data-accent="green"] .surface-inverse  { --accent: #4ADE80; --accent-text: #86EFAC; --accent-soft: #12301D; --accent-subtle: #12301D; --accent-contrast: #171716; }
+:root[data-accent="rose"] .rail, :root[data-accent="rose"] .surface-inverse   { --accent: #FB7185; --accent-text: #FDA4AF; --accent-soft: #3B1420; --accent-subtle: #3B1420; --accent-contrast: #171716; }
+
+/* Touch: 16px body so iOS Safari does not zoom when a field takes focus. */
+@media (pointer: coarse) {
+  :root { --fs-body: 1rem; }
 }

@@ -1,0 +1,56 @@
+@if (state(); as s) {
+  <!-- data-backdrop marks the only surface a click on which dismisses: the image sits above it. -->
+  <div class="iv-backdrop" data-backdrop role="dialog" aria-modal="true"
+       [attr.aria-label]="current()?.name || 'Image'"
+       (click)="onBackdrop($event)">
+
+    <header class="iv-bar">
+      <span class="iv-name">{{ current()?.name }}</span>
+      @if (hasSiblings()) {
+        <span class="iv-count">{{ s.index + 1 }} / {{ s.images.length }}</span>
+      }
+      <span class="iv-bar-actions">
+        <button type="button" class="iv-btn" (click)="openOriginal()" aria-label="Open original">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
+          </svg>
+        </button>
+        <button type="button" class="iv-btn" (click)="close()" aria-label="Close">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M18 6 6 18M6 6l12 12"/>
+          </svg>
+        </button>
+      </span>
+    </header>
+
+    <div class="iv-stage" data-backdrop
+         (wheel)="onWheel($event)"
+         (pointerdown)="onPointerDown($event)"
+         (pointermove)="onPointerMove($event)"
+         (pointerup)="onPointerUp($event)"
+         (pointercancel)="onPointerUp($event)">
+      @if (url()) {
+        <img class="iv-image" [src]="url()" [alt]="current()?.name"
+             [style.transform]="transform()"
+             [class.is-zoomed]="scale() > 1"
+             draggable="false" />
+      } @else {
+        <div class="iv-loading" aria-live="polite">
+          <span class="spinner-sm" aria-hidden="true"></span>
+          <span class="sr-only">Loading image</span>
+        </div>
+      }
+    </div>
+
+    @if (hasSiblings()) {
+      <button type="button" class="iv-nav iv-nav-prev" (click)="prev()"
+              [disabled]="s.index === 0" aria-label="Previous image">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
+      </button>
+      <button type="button" class="iv-nav iv-nav-next" (click)="next()"
+              [disabled]="s.index === s.images.length - 1" aria-label="Next image">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+      </button>
+    }
+  </div>
+}

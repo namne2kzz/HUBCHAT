@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>HUB.Calendar.Domain</RootNamespace>
+  </PropertyGroup>
+</Project>

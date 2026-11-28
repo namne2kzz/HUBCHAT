@@ -4,6 +4,8 @@
 
 | Ngày | Giờ | Title | Thay đổi |
 |------|-----|-------|----------|
+| 2026-11-22 | — | Preview không còn ghi cứng giờ UTC | Thêm `UserNotification.OccursAtUtc` (nullable — chỉ reminder set): **instant** sự kiện, thay vì nhét giờ đã format vào `Preview`. `NotificationCreated` + `NotificationDto` mang thêm field này (optional, cuối record → event cũ vẫn deserialize). Client format theo timezone người xem (lấy từ DASHBOARD `ui.timezone`, chuẩn IANA). Email **vẫn UTC** vì format server-side — xem IMP-31. Migration `AddNotificationOccursAt`. |
+| 2026-11-21 | — | Thêm EventReminder cho Calendar | `NotificationType.EventReminder = 3` (append, không đánh số lại). `EventReminderDueConsumer` nhận `EventReminderDue` từ calendar-service → `UserNotification.EventReminder(...)`, dedupe `(UserId, SourceId=EventId, Type)`. Email subject "Upcoming event". Email + SignalR **không sửa gì** — cả hai đã nghe `NotificationCreated`. |
 | 2026-10-08 | — | Notification pipeline: inbox, tách email, push realtime (MP-6) | Endpoint consumer bật **inbox + consumer outbox** (MassTransit EF): dedupe theo MessageId cùng transaction với ghi DB. Unique `(UserId, SourceId, Type)` (lọc NULL) làm chốt cuối; migration xoá bản trùng cũ (giữ cái cũ nhất). Handler **không gửi email nữa** → publish `NotificationCreated` (outbox) → consumer email riêng (retry độc lập) + realtime push `notificationReceived` tới mọi connection người nhận. `UserMentioned` mang `Preview` → notification hết rỗng preview. FE bỏ qua notification đã có (không đếm badge 2 lần). |
 | 2026-08-02 | 12:58 | Impl P2 | notification-service: consume UserMentioned tạo in-app notification, API list/mark-read, email stub (no-op) |
 | 2026-08-01 | 00:00 | Khởi tạo document | Tạo stub ban đầu |
@@ -14,8 +16,9 @@
 Thông báo in-app khi user được @mention (P2); email digest để sau (hiện stub no-op).
 
 ## Key Entities & Relationships
-- `Notification` (aggregate): `UserId`, `Type` (`NotificationType` Mention/DirectMessage/System), `SourceId` (messageId), `ChannelId`, `ByUserId`, `Preview`, `IsRead`, `ReadAt`.
-- `IEmailSender` → `NoOpEmailSender` (log). Consume `UserMentioned` (RabbitMQ).
+- `Notification` (aggregate): `UserId`, `Type` (`NotificationType` Mention/DirectMessage/System/EventReminder), `SourceId` (messageId / calendar eventId), `ChannelId`, `ByUserId`, `Preview`, `OccursAtUtc?`, `IsRead`, `ReadAt`.
+- **`Preview` không chứa thời gian.** Thời điểm sự kiện đi riêng ở `OccursAtUtc` (instant) để client render theo timezone người xem — server không biết zone của người nhận, format sẵn thì chỉ ghi được UTC.
+- `IEmailSender` → `NoOpEmailSender` (log). Consume `UserMentioned`, `EventReminderDue` (RabbitMQ).
 - DB `hub_notif`.
 
 ## Business Rules & Invariants

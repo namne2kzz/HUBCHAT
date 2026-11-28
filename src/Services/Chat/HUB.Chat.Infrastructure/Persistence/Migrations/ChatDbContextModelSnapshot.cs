@@ -160,6 +160,12 @@ namespace HUB.Chat.Infrastructure.Persistence.Migrations
                     b.Property<bool>("Muted")
                         .HasColumnType("boolean");
 
+                    b.Property<DateTime?>("MutedUntil")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("NotificationLevel")
+                        .HasColumnType("integer");
+
                     b.Property<int>("Role")
                         .HasColumnType("integer");
 

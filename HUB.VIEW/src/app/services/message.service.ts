@@ -2,7 +2,7 @@ import { inject, Injectable } from '@angular/core';
 import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { Observable, retry, throwError, timer } from 'rxjs';
 import { ConfigService } from '../core/services/config.service';
-import { AttachmentKind, ChannelAttachmentDto, CursorPage, MessageDto, PostMessageRequest } from '../models/message.model';
+import { AttachmentKind, ChannelAttachmentDto, CursorPage, MessageDto, PostMessageRequest, SearchFilters } from '../models/message.model';
 
 @Injectable({ providedIn: 'root' })
 export class MessageService {
@@ -54,14 +54,23 @@ export class MessageService {
   /**
    * Searches a channel's full message history (GET /channels/{id}/messages/search).
    * @param channelId Channel to search.
-   * @param term Search text.
+   * @param term Search text; may be blank when `filters` narrows the search.
+   * @param filters Optional From / Has file / date-range narrowing.
    * @param limit Max results (default 30).
    * @returns Matching messages, newest first.
    */
-  search(channelId: string, term: string, limit = 30): Observable<MessageDto[]> {
-    return this.http.get<MessageDto[]>(`${this.channelUrl(channelId)}/search`, {
-      params: new HttpParams().set('q', term).set('limit', limit),
-    });
+  search(
+    channelId: string,
+    term: string,
+    filters: SearchFilters = {},
+    limit = 30,
+  ): Observable<MessageDto[]> {
+    let params = new HttpParams().set('q', term).set('limit', limit);
+    if (filters.fromUserId) params = params.set('from', filters.fromUserId);
+    if (filters.hasFile !== undefined) params = params.set('hasFile', filters.hasFile);
+    if (filters.after)  params = params.set('after', filters.after);
+    if (filters.before) params = params.set('before', filters.before);
+    return this.http.get<MessageDto[]>(`${this.channelUrl(channelId)}/search`, { params });
   }
 
   /** Pins a message (POST /messages/{id}/pin). @param messageId Message id. @returns Completes on success. */

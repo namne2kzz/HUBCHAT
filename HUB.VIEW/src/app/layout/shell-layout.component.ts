@@ -1,37 +1,47 @@
 import {
-  ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject,
-  OnInit, signal,
+  ChangeDetectionStrategy, Component, computed, DestroyRef, effect, ElementRef, inject, Injector,
+  OnInit, signal, viewChild,
 } from '@angular/core';
-import { DatePipe, DOCUMENT, NgClass } from '@angular/common';
+import { DatePipe,DOCUMENT, NgClass } from '@angular/common';
 import { Router, RouterOutlet } from '@angular/router';
 import { catchError, forkJoin, of } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AuthService } from '../services/auth.service';
 import { ChannelService } from '../services/channel.service';
 import { DirectoryService } from '../services/directory.service';
+import { CalendarService } from '../services/calendar.service';
+import { CalendarSidePanelComponent } from '../components/calendar-side-panel/calendar-side-panel.component';
 import { NotificationService } from '../services/notification.service';
 import { PresenceService } from '../services/presence.service';
 import { UserSettingsService } from '../services/user-settings.service';
 import { ThemeService } from '../core/services/theme.service';
 import { UserStatus } from '../models/user-settings.model';
 import { RealtimeService } from '../services/realtime.service';
+import { DisplayTimezoneService } from '../services/display-timezone.service';
 import { StorageService } from '../core/services/storage.service';
+import { KeyboardInsetService } from '../core/services/keyboard-inset.service';
 import { StorageKeys } from '../core/constants/storage-keys.constant';
 import { ChannelDto, ChannelType } from '../models/channel.model';
 import { DirectoryUser, UserMemberships } from '../models/directory.model';
 import { NotificationDto, NotificationType } from '../models/notification.model';
+import { stripBakedUtc } from '../utils/reminder-preview.util';
 import { CreateChannelDialogComponent } from '../components/create-channel-dialog/create-channel-dialog.component';
 import { ConfirmDialogComponent } from '../components/confirm-dialog/confirm-dialog.component';
-import { CustomStatusDialogComponent } from '../components/custom-status-dialog/custom-status-dialog.component';
-import { SettingsDialogComponent } from '../components/settings-dialog/settings-dialog.component';
+import { ConfirmDialogService } from '../services/confirm-dialog.service';
+import { SettingsDialogComponent, SettingsTab } from '../components/settings-dialog/settings-dialog.component';
+import { AvatarMenuComponent } from '../components/avatar-menu/avatar-menu.component';
 import { GroupDmDialogComponent } from '../components/group-dm-dialog/group-dm-dialog.component';
+import { ToastHostComponent } from '../components/toast-host/toast-host.component';
+import { ImageViewerComponent } from '../components/image-viewer/image-viewer.component';
+import { ConnectionBannerComponent } from '../components/connection-banner/connection-banner.component';
 
-export type SideTab = 'channels' | 'notifications' | 'settings';
+export type SideTab = 'channels' | 'notifications' | 'calendar';
 
 @Component({
   selector: 'app-shell-layout',
   standalone: true,
-  imports: [RouterOutlet, CreateChannelDialogComponent, ConfirmDialogComponent, CustomStatusDialogComponent, SettingsDialogComponent, GroupDmDialogComponent, DatePipe, NgClass],
+  imports: [DatePipe, RouterOutlet, CreateChannelDialogComponent, ConfirmDialogComponent, SettingsDialogComponent, AvatarMenuComponent, GroupDmDialogComponent, ToastHostComponent,
+    ImageViewerComponent, ConnectionBannerComponent, CalendarSidePanelComponent, NgClass],
   templateUrl: './shell-layout.component.html',
   styleUrl: './shell-layout.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -43,8 +53,12 @@ export class ShellLayoutComponent implements OnInit {
   protected readonly presence     = inject(PresenceService);
   protected readonly settings     = inject(UserSettingsService);
   protected readonly theme        = inject(ThemeService);
+  private readonly confirmDialog  = inject(ConfirmDialogService);
+  /** Viewer's display timezone, read from DASHBOARD — used to render notification times. */
+  protected readonly tz           = inject(DisplayTimezoneService);
   private readonly channelSvc     = inject(ChannelService);
   private readonly directory      = inject(DirectoryService);
+  private readonly calendar       = inject(CalendarService);
   private readonly storage        = inject(StorageService);
   private readonly router         = inject(Router);
   private readonly destroyRef     = inject(DestroyRef);
@@ -72,7 +86,7 @@ export class ShellLayoutComponent implements OnInit {
     // Clear the unread badge whenever a channel is opened (covers deep-links + sidebar clicks).
     effect(() => {
       const id = this.channelSvc.selectedId();
-      if (id) this.unreadMap.update(m => (m[id] ? { ...m, [id]: 0 } : m));
+      if (id) this.clearChannelUnread(id);
     });
   }
 
@@ -106,10 +120,68 @@ export class ShellLayoutComponent implements OnInit {
   protected readonly workspaceName     = signal('Workspace');
   /** The currently open channel id (app state, not the URL). Drives sidebar active highlight. */
   protected readonly selectedChannelId = this.channelSvc.selectedId;
-  protected readonly unreadMap         = signal<Record<string, number>>({});
+  /** Unread per channel — shared via ChannelService so the welcome screen sees the same numbers. */
+  protected readonly unreadMap         = this.channelSvc.unreadMap;
+  /** Channel ids with an unread message that @mentions the viewer — drives the "@" badge. */
+  protected readonly mentionMap        = signal<Record<string, boolean>>({});
+
+  /**
+   * Clears a channel's unread count and its mention flag together — reading a channel clears both,
+   * and a stale "@" on an already-read channel is worse than no badge at all.
+   * @param id Channel id.
+   * @param remove True to drop the entries entirely (the channel is gone), false to zero the count.
+   */
+  private clearChannelUnread(id: string, remove = false): void {
+    this.unreadMap.update(m => {
+      if (remove) { const { [id]: _drop, ...rest } = m; return rest; }
+      return m[id] ? { ...m, [id]: 0 } : m;
+    });
+    this.mentionMap.update(m => {
+      if (!m[id]) return m;
+      const { [id]: _drop, ...rest } = m;
+      return rest;
+    });
+  }
+
+  /**
+   * Which pane the phone layout shows: the channel list, or the open conversation. Shared via
+   * ChannelService because the channel page's Back button drives it too. Ignored above the phone
+   * breakpoint, where both panes are visible at once.
+   */
+  protected readonly mobilePane = this.channelSvc.mobilePane;
   protected readonly createDialogOpen  = signal(false);
   /** The full settings dialog; the sidebar keeps only presence + sign-out. */
   protected readonly settingsDialogOpen = signal(false);
+  /** Which pane the settings dialog opens on, chosen by the avatar menu row that asked for it. */
+  protected readonly settingsTab = signal<SettingsTab>('notifications');
+
+  // ── Account menu (spec page 10) ──────────────────────────────────────────
+  /** Whether the avatar-anchored account menu is open. */
+  protected readonly avatarMenuOpen = signal(false);
+  /** Viewport y of the avatar's bottom edge, so the menu can sit against it. */
+  protected readonly avatarAnchorBottom = signal(0);
+  /** The rail avatar button, to measure against and to hand focus back to on close. */
+  private readonly avatarBtn = viewChild<ElementRef<HTMLButtonElement>>('avatarBtn');
+
+  /** Opens or closes the account menu, measuring the avatar as it opens. */
+  protected toggleAvatarMenu(): void {
+    if (this.avatarMenuOpen()) { this.closeAvatarMenu(); return; }
+    const el = this.avatarBtn()?.nativeElement;
+    if (el) this.avatarAnchorBottom.set(Math.round(el.getBoundingClientRect().bottom));
+    this.avatarMenuOpen.set(true);
+  }
+
+  /** Closes the account menu and returns focus to the avatar that opened it. */
+  protected closeAvatarMenu(): void {
+    this.avatarMenuOpen.set(false);
+    this.avatarBtn()?.nativeElement.focus();
+  }
+
+  /** Opens the settings dialog on one pane. @param tab The pane the menu row named. */
+  protected openSettingsOn(tab: SettingsTab): void {
+    this.settingsTab.set(tab);
+    this.settingsDialogOpen.set(true);
+  }
   protected readonly loadingChannels   = signal(true);
   protected readonly loadingNotifs     = signal(false);
 
@@ -244,6 +316,29 @@ export class ShellLayoutComponent implements OnInit {
   });
 
   /**
+   * Every channel and DM with something unread, mentions first and then by unread count — the
+   * "Unreads" section at the top of the sidebar, so what to read next does not have to be hunted
+   * for among the read channels below. Empty when everything is read, and the section disappears.
+   */
+  readonly unreadChannels = computed(() => {
+    const unread  = this.unreadMap();
+    const mention = this.mentionMap();
+    const q = this.searchQuery().toLowerCase().trim();
+    return this.channels()
+      .filter(c => (unread[c.id] ?? 0) > 0)
+      .filter(c => !q || this.channelLabel(c).toLowerCase().includes(q))
+      .sort((a, b) => {
+        const m = Number(!!mention[b.id]) - Number(!!mention[a.id]);
+        return m !== 0 ? m : (unread[b.id] ?? 0) - (unread[a.id] ?? 0);
+      });
+  });
+
+  /** The name to show for a channel — the partner's name for a DM, the channel name otherwise. */
+  protected channelLabel(ch: ChannelDto): string {
+    return ch.type === ChannelType.Dm || ch.type === ChannelType.GroupDm ? this.dmName(ch) : ch.name;
+  }
+
+  /**
    * The other participant's user id for a DM channel (from the server's OtherUserId),
    * used to key presence and resolve the display name.
    * @param ch DM channel.
@@ -295,11 +390,24 @@ export class ShellLayoutComponent implements OnInit {
     return m.repositories.find(r => r.repositoryId === repoId)?.permissions?.includes('ManageChannels') ?? false;
   }
 
+  /** Tracks the on-screen keyboard so the composer stays above it on a phone. */
+  private readonly keyboardInset = inject(KeyboardInsetService);
+  /** effect() in ngOnInit needs an injection context explicitly. */
+  private readonly injector      = inject(Injector);
+
   ngOnInit(): void {
+    this.keyboardInset.start();
+    this.subscribeDialogRequests();
     this.realtime.connect();
     this.notification.list().subscribe();
+    this.tz.load();
     this.resolveWorkspace();
     this.subscribeRealtimeEvents();
+
+    // Deep link or reload on a non-channel route: the rail must show that tab, not the
+    // 'channels' default. Driven off the URL's last segment, which is also the tab name.
+    const segment = this.router.url.split('?')[0].split('/').filter(Boolean).pop();
+    if (segment === 'calendar' || segment === 'notifications') this.activeTab.set(segment);
 
     // Load the current user's own custom status (CF-19) so it shows after a reload, not just after a set.
     const selfId = this.auth.currentUser()?.id;
@@ -311,6 +419,10 @@ export class ShellLayoutComponent implements OnInit {
   protected setTab(tab: SideTab): void {
     this.activeTab.set(tab);
     if (tab === 'notifications') this.reloadNotifications();
+
+    // The outlet has to follow the rail — picking Activity used to reload the list while the main
+    // area still showed the open channel, leaving the full Activity page unreachable (IMP-34).
+    void this.router.navigate(['/', this.orgAlias(), tab]);
   }
 
   // ── Channel navigation ────────────────────────────────────────────────────
@@ -324,6 +436,7 @@ export class ShellLayoutComponent implements OnInit {
   /** Navigates to a channel by slug (under the org alias). @param ch Channel to open. */
   protected navigate(ch: ChannelDto): void {
     this.channelSvc.selectChannel(ch.id);
+    this.channelSvc.showChatPane();
     void this.router.navigate(['/', this.orgAlias(), 'channels']);
   }
 
@@ -383,6 +496,29 @@ export class ShellLayoutComponent implements OnInit {
       });
   }
 
+  /**
+   * Opens the dialogs the welcome screen asks for. It sits in the routed page, not under this
+   * component, so the request arrives as a counter on ChannelService rather than an @Output.
+   */
+  private subscribeDialogRequests(): void {
+    let seenNew = this.channelSvc.newMessageRequest();
+    let seenCreate = this.channelSvc.createChannelRequest();
+
+    effect(() => {
+      const n = this.channelSvc.newMessageRequest();
+      if (n !== seenNew) { seenNew = n; this.groupDmOpen.set(true); }
+    }, { injector: this.injector });
+
+    effect(() => {
+      const n = this.channelSvc.createChannelRequest();
+      if (n === seenCreate) return;
+      seenCreate = n;
+      // Channels belong to a repository; with no repo chosen yet, use the first one they are in.
+      const repoId = this.myMemberships()?.repositories.find(r => !r.isArchived)?.repositoryId;
+      if (repoId) this.openCreateDialog(repoId);
+    }, { injector: this.injector });
+  }
+
   // ── Create channel dialog ─────────────────────────────────────────────────
   /** Opens the New Channel dialog for a specific repository. @param repoId Target repository id. */
   protected openCreateDialog(repoId: string): void {
@@ -393,6 +529,11 @@ export class ShellLayoutComponent implements OnInit {
   /** The repository id the create-channel dialog targets. */
   protected readonly createChannelRepoId = computed(() => this.createRepoId());
 
+  /** Name of that repository, so the dialog can state which hub it is creating in. */
+  protected readonly createChannelHubName = computed(() =>
+    this.myMemberships()?.repositories.find(r => r.repositoryId === this.createRepoId())
+      ?.repositoryName ?? '');
+
   /** Called when the dialog emits the created channel. @param ch New channel. */
   protected onChannelCreated(ch: ChannelDto): void {
     this.channels.update(cs => [...cs, ch]);
@@ -401,12 +542,30 @@ export class ShellLayoutComponent implements OnInit {
     this.navigate(ch);
   }
 
+  /**
+   * A notification's body: the preview, plus the event time in the viewer's own timezone when the
+   * notification is about a moment (a reminder).
+   * @param n The notification.
+   * @returns Text to show as the preview line.
+   * @remarks
+   * The time is composed here rather than on the server because only the client knows the viewer's
+   * zone — the server would have to write "UTC" and leave every reader to convert it themselves.
+   */
+  protected notifPreview(n: NotificationDto): string {
+    // Older rows baked the UTC time into the preview; strip it so the time is shown once,
+    // in the viewer's own zone (spec page 7, note 2).
+    const text = stripBakedUtc(n.preview);
+    if (!n.occursAtUtc) return text;
+    return `${text} · ${this.tz.formatInstant(n.occursAtUtc)}`;
+  }
+
   // ── Notifications helpers ─────────────────────────────────────────────────
   /** Human label for a notification type. @param type Notification type enum value. */
   protected typeLabel(type: NotificationType): string {
     switch (type) {
       case NotificationType.Mention:       return 'Mention';
       case NotificationType.DirectMessage: return 'Direct message';
+      case NotificationType.EventReminder: return 'Event reminder';
       default:                             return 'System';
     }
   }
@@ -416,6 +575,7 @@ export class ShellLayoutComponent implements OnInit {
     switch (type) {
       case NotificationType.Mention:       return '@';
       case NotificationType.DirectMessage: return '✉️';
+      case NotificationType.EventReminder: return '📅';
       default:                             return '🔔';
     }
   }
@@ -442,6 +602,16 @@ export class ShellLayoutComponent implements OnInit {
       this.notification.markRead(n.id).subscribe();
       this.notification.markReadLocally(n.id);
     }
+
+    // A reminder's channelId is the event's channel, not somewhere to read messages — open the
+    // event itself on the calendar. sourceId is the event id (UserNotification.EventReminder).
+    if (n.type === NotificationType.EventReminder) {
+      this.setTab('calendar');
+      if (n.sourceId) this.calendar.requestOpen(n.sourceId);
+      void this.router.navigate(['/', this.orgAlias(), 'calendar']);
+      return;
+    }
+
     if (n.channelId) {
       this.channelSvc.selectChannel(n.channelId);
       void this.router.navigate(['/', this.orgAlias(), 'channels']);
@@ -455,11 +625,15 @@ export class ShellLayoutComponent implements OnInit {
   }
 
   // ── User settings (status + quiet hours) ─────────────────────────────────
-  /** Selectable presence statuses shown in the Settings tab. `dot` is the presence-dot modifier class. */
-  protected readonly statusOptions: ReadonlyArray<{ value: UserStatus; label: string; dot: string }> = [
-    { value: 'Active',       label: 'Active',         dot: 'presence-online' },
-    { value: 'Away',         label: 'Away',           dot: 'presence-away' },
-    { value: 'DoNotDisturb', label: 'Do Not Disturb', dot: 'presence-dnd' },
+  /**
+   * Selectable presence statuses. `dot` is the presence-dot modifier class; `short` is what fits in
+   * the segmented control (the 260px sidebar cannot hold "Do Not Disturb"), with `label` kept for the
+   * tooltip and screen readers.
+   */
+  protected readonly statusOptions: ReadonlyArray<{ value: UserStatus; label: string; short: string; dot: string }> = [
+    { value: 'Active',       label: 'Active',         short: 'Active', dot: 'presence-online' },
+    { value: 'Away',         label: 'Away',           short: 'Away',   dot: 'presence-away' },
+    { value: 'DoNotDisturb', label: 'Do Not Disturb', short: 'DND',    dot: 'presence-dnd' },
   ];
 
   /** Sets the current user's presence status. @param status Chosen status. */
@@ -467,7 +641,6 @@ export class ShellLayoutComponent implements OnInit {
 
   // ── Custom status (CF-19) ─────────────────────────────────────────────────
   /** Whether the "Set a status" dialog is open. */
-  protected readonly customStatusOpen = signal(false);
 
   /** The current user's live custom status (emoji + note), or null when none/expired. */
   protected readonly myCustomStatus = computed(() => {
@@ -502,6 +675,15 @@ export class ShellLayoutComponent implements OnInit {
 
   // ── Logout ───────────────────────────────────────────────────────────────
   async logout(): Promise<void> {
+    // Confirmed: signing out drops any unsent drafts, and the button sits one row below
+    // "More settings" where a mis-tap is easy.
+    const ok = await this.confirmDialog.confirm({
+      title: 'Sign out?',
+      description: 'You will need to sign in again to read or send messages.',
+      confirmText: 'Sign out',
+      tone: 'danger',
+    });
+    if (!ok) return;
     await this.realtime.disconnect();
     this.auth.logout();
   }
@@ -633,6 +815,7 @@ export class ShellLayoutComponent implements OnInit {
           this.unreadMap.update(m => ({ ...m, [chId]: (m[chId] ?? 0) + 1 }));
           // Mute silences the beep, unless "only when mentioned" is on and this message @mentions me.
           const mentionsMe = (e.mentions ?? []).includes(this.auth.currentUser()?.id ?? '');
+          if (mentionsMe) this.mentionMap.update(m => ({ ...m, [chId]: true }));
           if (this.settings.shouldNotify(mentionsMe)) this.playBeep();
         }
       });
@@ -665,7 +848,7 @@ export class ShellLayoutComponent implements OnInit {
     // Read on another tab/device → clear the badge here too.
     this.realtime.channelRead$
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(e => this.unreadMap.update(m => (m[e.channelId] ? { ...m, [e.channelId]: 0 } : m)));
+      .subscribe(e => this.clearChannelUnread(e.channelId));
 
     this.realtime.channelAccessRevoked$
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -677,10 +860,7 @@ export class ShellLayoutComponent implements OnInit {
         if (!ch?.isPrivate && !e.nowPrivate) return;
         this.channels.update(cs => cs.filter(c => c.id !== e.channelId));
         this.channelSvc.updateCache(this.channels());
-        this.unreadMap.update(m => {
-          const { [e.channelId]: _, ...rest } = m;
-          return rest;
-        });
+        this.clearChannelUnread(e.channelId, true);
       });
 
     // Added to a channel: fetch it and put it in the sidebar straight away. Before this the

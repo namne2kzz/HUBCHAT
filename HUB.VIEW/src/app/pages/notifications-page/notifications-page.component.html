@@ -1,33 +1,96 @@
-<div class="page-wrap">
+<div class="page-col">
 
-  <div class="flex items-center justify-between mb-5">
-    <div>
-      <h2 class="page-title">Notifications</h2>
+  <!-- A fixed 54px bar, matching .topbar and .sub-head so the three columns line up, and
+       outside the scroller so the title stays put while the list moves. -->
+  <div class="activity-head">
+    <div class="activity-head-text">
+      <h2 class="page-title">Activity</h2>
       <p class="page-sub">{{ notifSvc.unreadCount() }} unread</p>
     </div>
     @if (notifSvc.unreadCount() > 0) {
-      <button (click)="markAllRead()" class="link-accent">Mark all read</button>
+      <button type="button" class="btn-ghost activity-mark-all" (click)="markAllRead()">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="20 6 9 17 4 12"/>
+        </svg>
+        Mark all read
+      </button>
     }
   </div>
 
+  <!-- Everything below the bar scrolls; the bar itself does not. -->
+  <div class="page-scroll">
+
+  <!-- Type filters (spec page 6, note 2) — the count rides along on each chip. -->
+  <div class="activity-filters" role="tablist" aria-label="Filter activity">
+    <button type="button" class="chip" role="tab" [attr.aria-selected]="filter() === 'all'"
+            [class.is-active]="filter() === 'all'" (click)="filter.set('all')">
+      All <span class="chip-count">{{ counts().all }}</span>
+    </button>
+    <button type="button" class="chip" role="tab" [attr.aria-selected]="filter() === 'mentions'"
+            [class.is-active]="filter() === 'mentions'" (click)="filter.set('mentions')">
+      Mentions <span class="chip-count">{{ counts().mentions }}</span>
+    </button>
+    <button type="button" class="chip" role="tab" [attr.aria-selected]="filter() === 'reminders'"
+            [class.is-active]="filter() === 'reminders'" (click)="filter.set('reminders')">
+      Reminders <span class="chip-count">{{ counts().reminders }}</span>
+    </button>
+    <button type="button" class="chip" role="tab" [attr.aria-selected]="filter() === 'unread'"
+            [class.is-active]="filter() === 'unread'" (click)="filter.set('unread')">
+      Unread <span class="chip-count">{{ counts().unread }}</span>
+    </button>
+  </div>
+
   @if (loading()) {
-    <div class="flex items-center justify-center flex-1"><div class="spinner"></div></div>
-  } @else if (notifications().length === 0) {
-    <div class="flex-1 flex items-center justify-center"><p class="empty-note">No notifications.</p></div>
-  } @else {
-    <div class="space-y-0.5">
-      @for (n of notifications(); track n.id) {
-        <div (click)="open(n)" class="notif-row" [class.is-unread]="!n.isRead">
-          <div class="notif-dot"
-               [style.background]="n.isRead ? 'transparent' : 'var(--accent)'"></div>
-          <div class="flex-1 min-w-0">
-            <p class="notif-kind">{{ typeLabel(n.type) }}</p>
-            <p class="text-sm mt-0.5" style="color:var(--text-primary)">{{ n.preview }}</p>
-            <p class="text-xs mt-1" style="color:var(--text-muted)">{{ n.createdAt | date:'short' }}</p>
-          </div>
+    <div class="notif-skeleton" aria-busy="true">
+      <span class="sr-only">Loading activity…</span>
+      @for (i of [1, 2, 3, 4, 5]; track i) {
+        <div class="notif-skeleton-row" aria-hidden="true">
+          <div class="skeleton skeleton-line-sm skeleton-w-40"></div>
+          <div class="skeleton skeleton-line skeleton-w-90"></div>
+          <div class="skeleton skeleton-line skeleton-w-60"></div>
         </div>
       }
     </div>
+  } @else if (groups().length === 0) {
+    <div class="empty-state">
+      <p class="empty-state-title">You're all caught up</p>
+      <p class="empty-state-sub">
+        {{ filter() === 'all' ? 'New mentions and reminders will show up here.' : 'Nothing matches this filter.' }}
+      </p>
+    </div>
+  } @else {
+    @for (g of groups(); track g.label) {
+      <div class="activity-group">
+        <p class="activity-group-label">{{ g.label }}</p>
+
+        @for (n of g.items; track n.id) {
+          <div class="notif-row" [class.is-unread]="!n.isRead">
+            <button type="button" class="notif-main" (click)="open(n)">
+              <!-- Unread is a dot AND bold text, never colour alone (spec page 6, note 5). -->
+              <span class="notif-dot" [class.notif-dot-on]="!n.isRead" aria-hidden="true"></span>
+              <span class="notif-body">
+                <span class="notif-kind">{{ typeLabel(n.type) }}</span>
+                <span class="notif-preview">{{ notifPreview(n) }}</span>
+                <span class="notif-time">
+                  {{ relative(n.createdAt) }} · {{ tz.formatInstant(n.createdAt) }}
+                </span>
+              </span>
+            </button>
+
+            <!-- A reminder you cannot act on yet gets its own way out (spec page 6, note 6). -->
+            @if (n.type === NotificationType.EventReminder) {
+              <div class="notif-actions">
+                <button type="button" class="btn-ghost notif-action" (click)="snooze(n)">Snooze 10m</button>
+                @if (n.channelId) {
+                  <button type="button" class="btn-ghost notif-action" (click)="open(n)">Open</button>
+                }
+              </div>
+            }
+          </div>
+        }
+      </div>
+    }
   }
 
+</div>
 </div>

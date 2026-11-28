@@ -1,0 +1,174 @@
+:host { display: contents; }
+
+.am-backdrop {
+  position: fixed; inset: 0;
+  background: transparent;    /* a menu dims nothing; it only needs to catch the outside click */
+  z-index: 80;
+}
+
+/* Anchored to the rail avatar: the rail is 56px wide, so the menu starts just past it and grows
+   upward from the avatar's bottom edge. position: fixed — no ancestor here sets a transform. */
+.am-menu {
+  position: fixed;
+  left: 64px;
+  bottom: calc(100vh - var(--am-anchor-bottom, 860px));
+  z-index: 81;
+  width: 268px;
+  max-height: calc(100vh - 16px);
+  overflow-y: auto;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+}
+
+.am-group-label {
+  margin: 2px 0 4px;
+  padding: 0 8px;
+  font-size: var(--fs-label);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+/* ── Identity ─────────────────────────────────────────────────────────────── */
+.am-identity {
+  display: flex; align-items: center; gap: 10px;
+  padding: 6px 8px 10px;
+}
+.am-avatar {
+  width: 34px; height: 34px; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+  border-radius: 999px;
+  font-size: 0.85rem; font-weight: 700;
+  color: var(--avatar-fg); background: var(--avatar-bg);
+}
+.am-identity-text { display: flex; flex-direction: column; min-width: 0; }
+.am-name  { font-size: var(--fs-meta); font-weight: 700; color: var(--text-primary); }
+.am-email {
+  font-size: var(--fs-label); color: var(--text-muted);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+
+/* ── Rows ─────────────────────────────────────────────────────────────────── */
+.am-row {
+  display: flex; align-items: center; gap: 9px;
+  width: 100%;
+  min-height: 34px;
+  padding: 0 8px;
+  font: inherit; text-align: left;
+  color: var(--text-primary); background: transparent;
+  border: none; border-radius: var(--radius-sm); cursor: pointer;
+  transition: background var(--dur-fast) var(--ease-out);
+
+  &:hover { background: var(--bg-hover); }
+}
+.am-row-icon  { flex-shrink: 0; font-size: 0.9rem; line-height: 1; }
+.am-row-label { flex: 1; font-size: var(--fs-meta); font-weight: 500; }
+/* The current value, not a second action: quieter, and right-aligned against the label. */
+.am-row-value {
+  font-size: var(--fs-label);
+  color: var(--text-muted);
+  max-width: 48%;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.am-row-caret { flex-shrink: 0; color: var(--text-muted); }
+
+/* ── Presence segmented ───────────────────────────────────────────────────── */
+.am-presence {
+  display: flex; align-items: center; gap: 2px;
+  margin: 4px 0;
+  padding: 2px;
+  background: var(--bg-surface-2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+/* The shared .presence-dot is absolutely positioned to pin itself to an avatar's corner. Here
+   the dot sits inline next to its word, so it has to be un-pinned or it leaves the row entirely
+   — which is why the three options looked identical, with no colour at all. */
+.am-presence-opt .presence-dot,
+.am-presence-opt .presence-dot-sm {
+  position: static;
+  width: 8px; height: 8px;
+  border: none;
+  flex-shrink: 0;
+}
+
+.am-presence-opt {
+  flex: 1;
+  display: flex; align-items: center; justify-content: center; gap: 5px;
+  min-height: 28px;
+  padding: 0 6px;
+  font: inherit;
+  font-size: var(--fs-label); font-weight: 600;
+  color: var(--text-secondary); background: transparent;
+  /* Transparent rather than none, so selecting one does not shift the others. */
+  border: 1px solid transparent; border-radius: 8px; cursor: pointer;
+  transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+
+  &:hover { color: var(--text-primary); }
+  /* A border as well as the lift: on a dark theme two adjacent surfaces differ by very little. */
+  &.is-selected {
+    color: var(--text-primary);
+    background: var(--bg-surface);
+    border-color: var(--border-strong);
+    box-shadow: var(--shadow-sm);
+  }
+}
+.am-presence-text { white-space: nowrap; }
+
+.am-sep {
+  height: 1px;
+  margin: 5px 4px;
+  background: var(--border);
+}
+
+/* Sign out sits in its own group below the separator, in the danger colour. */
+.am-signout {
+  color: var(--danger-text);
+  &:hover { background: var(--danger-soft); }
+}
+
+/* Touch targets grow on a phone, where the menu is a sheet rather than a popover. */
+@media (pointer: coarse) {
+  .am-row { min-height: var(--touch); }
+  .am-presence-opt { min-height: 38px; }
+}
+
+/* Phone: a 268px popover pinned to a rail that is itself a bottom bar makes no sense, so the
+   menu becomes a sheet rising from the bottom edge. */
+@media (max-width: 767px) {
+  .am-backdrop { background: var(--bg-overlay); }
+
+  .am-menu {
+    left: 0; right: 0;
+    bottom: 0;
+    width: auto;
+    max-height: 82vh;
+    padding: 10px 12px calc(14px + env(safe-area-inset-bottom, 0px));
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+    border-bottom: none;
+  }
+
+  /* Sheet rows are touch rows whatever the pointer reports — a resized desktop window still
+     says "fine", so the coarse-pointer rule above cannot be the only thing that sizes them. */
+  .am-row { min-height: var(--touch); }
+  .am-presence-opt { min-height: 38px; }
+}
+
+/* An unset status is an absence, not a value — dimmer than a real one, so the row reads as
+   empty at a glance instead of looking like someone's status is literally "No status". */
+.am-status-row .am-row-label.is-placeholder { color: var(--text-muted); }
+
+/* Settings groups appear only where this menu IS the "You" tab. On desktop the rail already
+   leads to Settings, and the user asked for this menu to stay short. */
+.am-settings { display: none; }
+
+@media (max-width: 767px) {
+  .am-settings { display: block; }
+}

@@ -20,6 +20,7 @@ public sealed class ChannelMemberConfiguration : IEntityTypeConfiguration<Channe
         builder.Property(m => m.Id).ValueGeneratedNever();
 
         builder.Property(m => m.Role).HasConversion<int>();
+        builder.Property(m => m.NotificationLevel).HasConversion<int>();
 
         // Fast membership lookups + uniqueness of (channel, user).
         builder.HasIndex(m => new { m.ChannelId, m.UserId }).IsUnique();

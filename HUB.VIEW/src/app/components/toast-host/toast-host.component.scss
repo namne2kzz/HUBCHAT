@@ -1,0 +1,3 @@
+/* The .toast-host / .toast rules live in global styles.css (component library, page 19):
+   the host is position:fixed and shared with other overlays, so it stays in one place. */
+:host { display: contents; }

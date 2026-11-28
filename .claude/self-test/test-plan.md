@@ -13,6 +13,14 @@
 | Jaeger (trace khi debug) | `http://localhost:16686` | docker-compose |
 | Browser | Microsoft Edge (`msedge`) | Playwright MCP |
 
+> **Ghi chú 2026-11-21 (môi trường thực tế trên máy dev)**: ngoài bảng trên, trên máy còn đang chạy
+> `ng serve` của HUB.VIEW ở **`:4203`** (code live, hot-reload — dùng cái này khi test code vừa sửa;
+> container `hub-view:4202` là bản build cũ) và DASHBOARD bản **Docker** ở **`:4201`** (UI) + **`:55432`**
+> (API). HUB đang trỏ sẵn vào bản Docker: `hub-view/config.json → dashboardUrl: :4201`,
+> `DASHBOARD_INTERNAL_BASEURL → :55432`. Bản native `:4200/:5152` **không** phải cái HUB dùng.
+> **Sau khi thêm/sửa consumer hoặc `HUB.Shared.Contracts` phải `docker compose build` lại service
+> consume** — xem IMP-26, đây là lỗi im lặng (message publish xong nhưng không ai nhận).
+
 **HUB không chạy độc lập được**: JWT do DASHBOARD phát hành, data pull từ DASHBOARD `/internal/v1/*`. DASHBOARD chưa sống → DỪNG, báo user, không test tiếp.
 
 Credential + URL đọc từ **`.claude/self-test.local.json`** (gitignored):
@@ -47,6 +55,7 @@ Xem agent `.claude/agents/ui-tester.md` (mục "Quy trình cho MỖI module") v�
 | presence | Trung bình | `presence.dod.md` | `modules/presence.test.md` | Có |
 | media (attachment / MinIO) | Trung bình | `media.dod.md` | `modules/media.test.md` | Không |
 | integration-dashboard | Trung bình | `integration-dashboard.dod.md` | `modules/integration-dashboard.test.md` | Không |
+| calendar | Trung bình | `calendar.dod.md` | `modules/calendar.test.md` | Có |
 | meeting | Thấp | `meeting.dod.md` | `modules/meeting.test.md` | Có |
 
 `/self-test` không kèm argument → chạy theo thứ tự ưu tiên (Cao → Trung bình → Thấp), bỏ qua module có trong `wip-features.md`.

@@ -4,113 +4,507 @@
   <header class="sd-head is-dialog-header">
     <span class="sd-title">Settings</span>
     <button type="button" class="sd-close" (click)="close.emit()" aria-label="Close">
-      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+        <path d="M18 6L6 18M6 6l12 12"/>
+      </svg>
     </button>
   </header>
 
-  <div class="sd-body">
+  <div class="sd-split">
 
-    <!-- ── Notifications ──────────────────────────────────────────────────── -->
-    <p class="sd-group-label">Notifications</p>
-
-    <div class="sd-row-group">
-      <div class="settings-row">
-        <span class="settings-row-label">Quiet hours</span>
-        <label class="switch">
-          <input type="checkbox" [checked]="settings.quietHours().enabled" (change)="onQuietToggle($event)" />
-          <span class="switch-track"></span>
-        </label>
-      </div>
-      <p class="settings-sub">Mute notification sound &amp; popups during a daily window.</p>
-      @if (settings.quietHours().enabled) {
-        <div class="quiet-times">
-          <label class="quiet-time">
-            <span>From</span>
-            <input type="time" [value]="settings.quietHours().start" (change)="onQuietTime('start', $event)" />
-          </label>
-          <label class="quiet-time">
-            <span>To</span>
-            <input type="time" [value]="settings.quietHours().end" (change)="onQuietTime('end', $event)" />
-          </label>
-        </div>
-        @if (settings.muted() && settings.status() !== 'DoNotDisturb') {
-          <p class="settings-hint">🌙 Quiet hours are active right now.</p>
+    <!-- Tab rail — one subject per pane, so a new setting lands in a group instead of
+         lengthening a single scroll. -->
+    <div class="sd-tabs-bar">
+    <!-- Arrows only when the strip overflows, which is a phone-width condition. -->
+    @if (tabsOverflow()) {
+      <button type="button" class="sd-tabs-nav" (click)="scrollTabs(-1)"
+              [disabled]="tabsAtStart()" aria-label="Scroll sections left">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+      </button>
+    }
+    <nav class="sd-tabs" role="tablist" aria-label="Settings sections" #tabStrip (scroll)="onTabScroll()">
+      @for (section of tabs; track section.group) {
+        <p class="sd-tabs-group">{{ section.group }}</p>
+        @for (tab of section.items; track tab.id) {
+          <button type="button" role="tab" class="sd-tab"
+                  [class.is-active]="activeTab() === tab.id"
+                  [attr.aria-selected]="activeTab() === tab.id"
+                  (click)="setTab(tab.id)">
+            <svg class="sd-tab-icon" width="15" height="15" viewBox="0 0 24 24" fill="none"
+                 stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+                 aria-hidden="true">
+              @switch (tab.id) {
+                @case ('status') {
+                  <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>
+                }
+                @case ('notifications') {
+                  <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+                }
+                @case ('appearance') {
+                  <circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>
+                }
+                @case ('time') {
+                  <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
+                }
+                @default {
+                  <circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/>
+                }
+              }
+            </svg>
+            <span>{{ tab.label }}</span>
+          </button>
         }
       }
+    </nav>
+    @if (tabsOverflow()) {
+      <button type="button" class="sd-tabs-nav" (click)="scrollTabs(1)"
+              [disabled]="tabsAtEnd()" aria-label="Scroll sections right">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+      </button>
+    }
     </div>
 
-    <div class="sd-row-group">
-      <div class="settings-row">
-        <span class="settings-row-label">Pause notifications</span>
-      </div>
-      @if (settings.mutedUntilActive()) {
-        <p class="settings-sub">⏸️ Paused until {{ settings.prefs().mutedUntilMs | date:'EEE, HH:mm' }}.</p>
-        <button type="button" class="settings-resume" (click)="settings.unmute()">Resume notifications</button>
-      } @else {
-        <p class="settings-sub">Turn notifications off for a while.</p>
-        <div class="mute-presets">
-          <button type="button" class="mute-preset" (click)="settings.muteFor('30m')">30 min</button>
-          <button type="button" class="mute-preset" (click)="settings.muteFor('1h')">1 hour</button>
-          <button type="button" class="mute-preset" (click)="settings.muteFor('4h')">4 hours</button>
-          <button type="button" class="mute-preset" (click)="settings.muteFor('tomorrow')">Until tomorrow</button>
-        </div>
+    <div class="sd-body" role="tabpanel">
+
+      @switch (activeTab()) {
+
+        <!-- ── STATUS ─────────────────────────────────────────────────────── -->
+        @case ('status') {
+
+          <div class="sd-row-group">
+            <div class="settings-row">
+              <span class="settings-row-label">Set a status</span>
+            </div>
+            <p class="settings-sub">Tell people what you are up to. It shows beside your name.</p>
+
+            <div class="cs-row">
+              <input class="cs-emoji" [value]="statusEmoji()" (input)="onEmojiInput($event)"
+                     maxlength="4" aria-label="Status emoji" />
+              <input class="cs-text" [value]="statusText()" (input)="onStatusTextInput($event)"
+                     placeholder="What&apos;s your status?" [attr.maxlength]="MAX_STATUS_LEN"
+                     aria-label="Status message" />
+            </div>
+
+          </div>
+
+          <div class="sd-row-group">
+            <div class="settings-row">
+              <span class="settings-row-label">Clear after</span>
+            </div>
+            <!-- An expiry is offered up front so a status does not outlive the thing it describes. -->
+            <app-dropdown ariaLabel="Clear status after"
+                          [options]="clearOptions" [value]="clearAfterMin()"
+                          (valueChange)="clearAfterMin.set($event)" />
+          </div>
+
+          <div class="sd-row-group">
+            <div class="settings-row">
+              <span class="settings-row-label">Suggestions</span>
+            </div>
+            <div class="cs-presets cs-presets-inline">
+              @for (p of statusPresets; track p.text) {
+                <button type="button" class="cs-preset" (click)="applyPreset(p)">
+                  <span class="cs-preset-emoji">{{ p.emoji }}</span>
+                  <span class="cs-preset-text">{{ p.text }}</span>
+                </button>
+              }
+            </div>
+          </div>
+
+          <div class="sd-status-actions">
+            <button type="button" class="btn-secondary" (click)="clearStatus()"
+                    [disabled]="savingStatus()">Clear status</button>
+            <button type="button" class="btn-primary" (click)="saveStatus()"
+                    [disabled]="savingStatus() || !canSaveStatus()">
+              {{ savingStatus() ? 'Saving…' : 'Save status' }}
+            </button>
+          </div>
+        }
+
+        <!-- ── NOTIFICATIONS ──────────────────────────────────────────────── -->
+        @case ('notifications') {
+
+          <!-- Only while the browser is actually blocking: otherwise it is a banner that
+               never goes away and stops being read. -->
+          @if (permissionBlocked()) {
+            <div class="banner banner-danger sd-banner">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+              </svg>
+              <span>
+                {{ permission() === 'denied'
+                   ? 'Your browser is blocking notifications for this site.'
+                   : 'Allow notifications to get alerts when you are mentioned.' }}
+              </span>
+              <span class="banner-actions">
+                @if (permission() !== 'denied') {
+                  <button type="button" class="btn-ghost sd-banner-btn" (click)="requestPermission()">Allow</button>
+                }
+              </span>
+            </div>
+          }
+
+          <!-- Global default; a channel can still override it from its own menu. -->
+          <div class="sd-row-group">
+            <p class="sd-group-label">Notify me about</p>
+            <div class="segmented sd-segmented" role="radiogroup" aria-label="Default notification level">
+              <button type="button" class="segmented-opt" role="radio"
+                      [class.is-active]="settings.notificationLevel() === 'all'"
+                      [attr.aria-checked]="settings.notificationLevel() === 'all'"
+                      (click)="setLevel('all')">All messages</button>
+              <button type="button" class="segmented-opt" role="radio"
+                      [class.is-active]="settings.notificationLevel() === 'mentions'"
+                      [attr.aria-checked]="settings.notificationLevel() === 'mentions'"
+                      (click)="setLevel('mentions')">Mentions &amp; DMs</button>
+              <button type="button" class="segmented-opt" role="radio"
+                      [class.is-active]="settings.notificationLevel() === 'nothing'"
+                      [attr.aria-checked]="settings.notificationLevel() === 'nothing'"
+                      (click)="setLevel('nothing')">Nothing</button>
+            </div>
+            <p class="settings-sub">The default for every channel. Any channel can override it.</p>
+          </div>
+
+          <div class="sd-row-group">
+            <div class="settings-row">
+              <span class="settings-row-label">Quiet hours</span>
+              <label class="switch">
+                <input type="checkbox" [checked]="settings.quietHours().enabled" (change)="onQuietToggle($event)" />
+                <span class="switch-track"></span>
+              </label>
+            </div>
+            <p class="settings-sub">Mute notification sound &amp; popups during a daily window.</p>
+            @if (settings.quietHours().enabled) {
+              <!-- Text, not type=time: a native time input renders 12-hour on a US locale and
+                   ignores `lang`, which clashed with the 24-hour clock everywhere else. -->
+              <!-- Window and days on one line: they are one schedule, and stacking them made
+                   the pane scroll for a setting that fits across. -->
+              <div class="quiet-line">
+                <span class="quiet-field">
+                  <svg class="quiet-moon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+                  </svg>
+                  <!-- A text field, not a picker: a native select of 48 half-hours unrolled down
+                       half the screen. Typing is guarded by normaliseTimeInput, which rejects an
+                       impossible time rather than clamping it. Not input[type=time] either — that
+                       renders 12-hour on a US locale and ignores `lang`. -->
+                  <input type="text" inputmode="numeric" maxlength="5" placeholder="HH:mm"
+                         pattern="([01][0-9]|2[0-3]):[0-5][0-9]"
+                         autocomplete="off" spellcheck="false" aria-label="Quiet hours start"
+                         [value]="settings.quietHours().start"
+                         (change)="onQuietTime('start', $event)" (blur)="onQuietTime('start', $event)" />
+                </span>
+
+                <span class="quiet-arrow" aria-hidden="true">&rarr;</span>
+
+                <span class="quiet-field">
+                  <input type="text" inputmode="numeric" maxlength="5" placeholder="HH:mm"
+                         pattern="([01][0-9]|2[0-3]):[0-5][0-9]"
+                         autocomplete="off" spellcheck="false" aria-label="Quiet hours end"
+                         [value]="settings.quietHours().end"
+                         (change)="onQuietTime('end', $event)" (blur)="onQuietTime('end', $event)" />
+                </span>
+
+                <!-- Days, so a weekday-only schedule does not also silence the weekend.
+                     One letter each, with the full name for anyone who cannot tell M from M. -->
+                <span class="quiet-days" role="group" aria-label="Days quiet hours apply">
+                  @for (d of weekdays; track d.day) {
+                    <button type="button" class="quiet-day"
+                            [class.is-active]="isQuietDay(d.day)"
+                            [attr.aria-pressed]="isQuietDay(d.day)"
+                            [attr.aria-label]="d.name"
+                            [title]="d.name"
+                            (click)="toggleQuietDay(d.day)">{{ d.label }}</button>
+                  }
+                </span>
+              </div>
+
+              <p class="settings-sub">
+                Times are in {{ tz.label() }}.
+                <button type="button" class="settings-inline-link" (click)="setTab('time')">Time &amp; date</button>
+              </p>
+
+              @if (settings.muted() && settings.status() !== 'DoNotDisturb') {
+                <p class="settings-hint">🌙 Quiet hours are active right now.</p>
+              }
+            }
+          </div>
+
+          <div class="sd-row-group">
+            <div class="settings-row">
+              <span class="settings-row-label">Pause notifications</span>
+            </div>
+            @if (settings.mutedUntilActive()) {
+              <p class="settings-sub">
+                ⏸️ Paused until {{ settings.prefs().mutedUntilMs | date:'HH:mm' }}
+              </p>
+              <button type="button" class="btn-secondary sd-resume" (click)="settings.unmute()">Resume</button>
+            } @else {
+              <p class="settings-sub">Turn notifications off for a while.</p>
+              <div class="mute-presets">
+                @for (p of pausePresets; track p.id) {
+                  <!-- The end time rides along so the choice needs no clock arithmetic (spec
+                       page 13). It is a second column, not a second line: stacking it inside a
+                       chip is what made these cards too tall before. -->
+                  <button type="button" class="chip" (click)="settings.muteFor(p.id)">
+                    <span class="mute-label">{{ p.label }}</span>
+                    <span class="mute-until">until {{ settings.muteUntilFor(p.id) | date:'HH:mm' }}</span>
+                  </button>
+                }
+              </div>
+            }
+          </div>
+
+          <div class="sd-row-group">
+            <div class="settings-row">
+              <!-- Named as the exception it is: it does not filter anything, it lets mentions past. -->
+              <span class="settings-row-label">Let &#64;mentions through</span>
+              <label class="switch">
+                <input type="checkbox" [checked]="settings.prefs().onlyWhenMentioned"
+                       (change)="onOnlyMentionedToggle($event)" />
+                <span class="switch-track"></span>
+              </label>
+            </div>
+            <p class="settings-sub">Still notify me when someone &#64;mentions me, even while muted or paused.</p>
+          </div>
+        }
+
+        <!-- ── APPEARANCE ─────────────────────────────────────────────────── -->
+        @case ('appearance') {
+          <div class="sd-row-group">
+            <p class="sd-group-label">Theme</p>
+            <!-- Cards with a preview rather than a sun/moon switch: the choice is visual, so
+                 showing it beats naming it. -->
+            <div class="theme-cards" role="radiogroup" aria-label="Theme">
+              <button type="button" class="theme-card" role="radio"
+                      [class.is-selected]="theme.choice() === 'system'"
+                      [attr.aria-checked]="theme.choice() === 'system'"
+                      (click)="setTheme('system')">
+                <span class="theme-preview theme-preview-system" aria-hidden="true">
+                  <span class="theme-preview-bar"></span><span class="theme-preview-line"></span>
+                </span>
+                <span class="theme-card-label">System</span>
+              </button>
+              <button type="button" class="theme-card" role="radio"
+                      [class.is-selected]="theme.choice() === 'light'"
+                      [attr.aria-checked]="theme.choice() === 'light'"
+                      (click)="setTheme('light')">
+                <span class="theme-preview theme-preview-light" aria-hidden="true">
+                  <span class="theme-preview-bar"></span><span class="theme-preview-line"></span>
+                </span>
+                <span class="theme-card-label">Light</span>
+              </button>
+              <button type="button" class="theme-card" role="radio"
+                      [class.is-selected]="theme.choice() === 'dark'"
+                      [attr.aria-checked]="theme.choice() === 'dark'"
+                      (click)="setTheme('dark')">
+                <span class="theme-preview theme-preview-dark" aria-hidden="true">
+                  <span class="theme-preview-bar"></span><span class="theme-preview-line"></span>
+                </span>
+                <span class="theme-card-label">Dark</span>
+              </button>
+            </div>
+            @if (theme.choice() === 'system') {
+              <p class="settings-sub">Following your device: currently {{ theme.theme() }}.</p>
+            }
+          </div>
+
+          <!-- Accent hue, chosen independently of light/dark (same idea as DASHBOARD). -->
+          <div class="sd-row-group">
+            <p class="sd-group-label">Accent colour</p>
+            <div class="accent-row" role="radiogroup" aria-label="Accent colour">
+              @for (a of theme.accents; track a.value) {
+                <button type="button" class="accent-chip" role="radio"
+                        [class.is-selected]="theme.accent() === a.value"
+                        [attr.aria-checked]="theme.accent() === a.value"
+                        [attr.aria-label]="a.label"
+                        [title]="a.label"
+                        (click)="setAccent(a.value)">
+                  <span class="accent-swatch" [style.background]="a.swatch" aria-hidden="true">
+                    @if (theme.accent() === a.value) {
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                    }
+                  </span>
+                  <span class="accent-name">{{ a.label }}</span>
+                </button>
+              }
+            </div>
+            <p class="settings-sub">Orange is NHub's own. The rest only change the accent, not the surfaces.</p>
+          </div>
+
+          <div class="sd-row-group">
+            <p class="sd-group-label">Text size</p>
+            <div class="segmented sd-segmented" role="radiogroup" aria-label="Message text size">
+              @for (s of textSizes; track s.value) {
+                <button type="button" class="segmented-opt" role="radio"
+                        [class.is-active]="settings.display().textSize === s.value"
+                        [attr.aria-checked]="settings.display().textSize === s.value"
+                        (click)="setTextSize(s.value)">{{ s.label }}</button>
+              }
+            </div>
+            <p class="settings-sub preview-line" [style.font-size.px]="settings.display().textSize">
+              Message text looks like this.
+            </p>
+          </div>
+
+          <div class="sd-row-group">
+            <p class="sd-group-label">Density</p>
+            <div class="segmented sd-segmented" role="radiogroup" aria-label="Density">
+              <button type="button" class="segmented-opt" role="radio"
+                      [class.is-active]="settings.display().density === 'comfortable'"
+                      [attr.aria-checked]="settings.display().density === 'comfortable'"
+                      (click)="setDensity('comfortable')">Comfortable</button>
+              <button type="button" class="segmented-opt" role="radio"
+                      [class.is-active]="settings.display().density === 'compact'"
+                      [attr.aria-checked]="settings.display().density === 'compact'"
+                      (click)="setDensity('compact')">Compact</button>
+            </div>
+            <p class="settings-sub">Compact fits more messages on screen in busy channels.</p>
+          </div>
+
+          <div class="sd-row-group">
+            <div class="settings-row">
+              <span class="settings-row-label">Reduce motion</span>
+              <label class="switch">
+                <input type="checkbox"
+                       [checked]="settings.display().reduceMotion ?? systemReducesMotion()"
+                       (change)="onReduceMotion($event)" />
+                <span class="switch-track"></span>
+              </label>
+            </div>
+            @if (settings.display().reduceMotion === null) {
+              <p class="settings-sub">
+                Following your device: {{ systemReducesMotion() ? 'on' : 'off' }}.
+              </p>
+            } @else {
+              <p class="settings-sub">
+                Overriding your device setting.
+                <button type="button" class="settings-inline-link" (click)="followSystemMotion()">
+                  Follow device
+                </button>
+              </p>
+            }
+          </div>
+        }
+
+        <!-- ── TIME & DATE ────────────────────────────────────────────────── -->
+        @case ('time') {
+          <div class="sd-row-group">
+            <p class="sd-group-label">Clock</p>
+            <div class="segmented sd-segmented" role="radiogroup" aria-label="Clock format">
+              <button type="button" class="segmented-opt" role="radio"
+                      [class.is-active]="settings.display().hourCycle === 'auto'"
+                      [attr.aria-checked]="settings.display().hourCycle === 'auto'"
+                      (click)="setHourCycle('auto')">Automatic</button>
+              <button type="button" class="segmented-opt" role="radio"
+                      [class.is-active]="settings.display().hourCycle === 'h12'"
+                      [attr.aria-checked]="settings.display().hourCycle === 'h12'"
+                      (click)="setHourCycle('h12')">12-hour</button>
+              <button type="button" class="segmented-opt" role="radio"
+                      [class.is-active]="settings.display().hourCycle === 'h23'"
+                      [attr.aria-checked]="settings.display().hourCycle === 'h23'"
+                      (click)="setHourCycle('h23')">24-hour</button>
+            </div>
+          </div>
+
+          <div class="sd-row-group">
+            <p class="sd-group-label">Date format</p>
+            <div class="segmented sd-segmented" role="radiogroup" aria-label="Date format">
+              <button type="button" class="segmented-opt" role="radio"
+                      [class.is-active]="settings.display().dateFormat === 'auto'"
+                      [attr.aria-checked]="settings.display().dateFormat === 'auto'"
+                      (click)="setDateFormat('auto')">Automatic</button>
+              <button type="button" class="segmented-opt" role="radio"
+                      [class.is-active]="settings.display().dateFormat === 'dmy'"
+                      [attr.aria-checked]="settings.display().dateFormat === 'dmy'"
+                      (click)="setDateFormat('dmy')">D/M/Y</button>
+              <button type="button" class="segmented-opt" role="radio"
+                      [class.is-active]="settings.display().dateFormat === 'mdy'"
+                      [attr.aria-checked]="settings.display().dateFormat === 'mdy'"
+                      (click)="setDateFormat('mdy')">M/D/Y</button>
+              <button type="button" class="segmented-opt" role="radio"
+                      [class.is-active]="settings.display().dateFormat === 'ymd'"
+                      [attr.aria-checked]="settings.display().dateFormat === 'ymd'"
+                      (click)="setDateFormat('ymd')">Y-M-D</button>
+            </div>
+          </div>
+
+          <!-- Live, because the point of the setting is how times read — a label cannot show that. -->
+          <div class="sd-row-group sd-preview">
+            <p class="sd-group-label">Preview</p>
+            <p class="sd-preview-value">{{ formatPreview() }}</p>
+            <p class="settings-sub">Every time in HUB — reminders, calendar, messages — uses this.</p>
+          </div>
+
+          <!-- Read-only: the zone lives in NFlow (the identity provider), so it is set in one place
+               and shown here so the user knows which zone their times are in. -->
+          <div class="sd-row-group">
+            <div class="settings-row">
+              <span class="settings-row-label">Timezone</span>
+              <span class="settings-row-value">{{ tz.label() }}</span>
+            </div>
+
+            @if (tz.isFollowingBrowser()) {
+              <p class="settings-sub">Following this device's timezone. Set one in NFlow to pin it.</p>
+            } @else {
+              <p class="settings-sub">From your NFlow profile — all times in HUB use this zone.</p>
+            }
+
+            @if (tz.differsFromBrowser()) {
+              <p class="settings-hint">
+                🌍 This device is in {{ tz.browserZone }} — times are shown in your chosen zone, not the local one.
+              </p>
+            }
+
+            <a class="settings-link" [href]="dashboardSettingsUrl" target="_blank" rel="noopener">
+              Change in NFlow settings ↗
+            </a>
+          </div>
+        }
+
+        <!-- ── ABOUT ──────────────────────────────────────────────────────── -->
+        @case ('about') {
+          <div class="sd-row-group sd-about-head">
+            <div class="sd-about-mark" aria-hidden="true">N</div>
+            <div>
+              <p class="sd-about-name">NHub</p>
+              <p class="settings-sub">Version {{ version }}</p>
+            </div>
+          </div>
+
+          <div class="sd-row-group">
+            <p class="sd-group-label">Connection</p>
+            <div class="settings-row">
+              <span class="settings-row-label">Status</span>
+              <span class="tag"
+                    [class.tag-success]="realtime.connectionState() === 'connected'">
+                {{ realtime.connectionState() === 'connected' ? 'Connected' : 'Reconnecting…' }}
+              </span>
+            </div>
+            <div class="settings-row">
+              <span class="settings-row-label">Realtime</span>
+              <span class="settings-row-value">SignalR · WebSocket</span>
+            </div>
+            <div class="settings-row">
+              <span class="settings-row-label">Server</span>
+              <span class="settings-row-value">{{ serverHost }}</span>
+            </div>
+          </div>
+
+          <div class="sd-row-group">
+            <a class="settings-link" href="https://github.com/nexus/hub/releases" target="_blank" rel="noopener">
+              What's new ↗
+            </a>
+            <a class="settings-link" href="https://github.com/nexus/hub/issues/new" target="_blank" rel="noopener">
+              Send feedback ↗
+            </a>
+            <a class="settings-link" href="https://github.com/nexus/hub/blob/main/THIRD-PARTY.md" target="_blank" rel="noopener">
+              Open-source licenses ↗
+            </a>
+          </div>
+        }
+
       }
+
     </div>
-
-    <div class="sd-row-group">
-      <div class="settings-row">
-        <span class="settings-row-label">Only notify for &#64;mentions</span>
-        <label class="switch">
-          <input type="checkbox" [checked]="settings.prefs().onlyWhenMentioned"
-                 (change)="onOnlyMentionedToggle($event)" />
-          <span class="switch-track"></span>
-        </label>
-      </div>
-      <p class="settings-sub">While notifications are off (DnD, quiet hours or paused), still alert me when someone &#64;mentions me.</p>
-    </div>
-
-    <!-- ── Appearance ─────────────────────────────────────────────────────── -->
-    <p class="sd-group-label">Appearance</p>
-
-    <div class="sd-row-group">
-      <div class="settings-row">
-        <span class="settings-row-label">Theme</span>
-        <!-- Sun / moon rather than a "Dark theme" switch: the two choices are shown side by
-             side, so which one is active is visible without reading the label. -->
-        <div class="theme-toggle" role="radiogroup" aria-label="Theme">
-          <button type="button" class="theme-opt" role="radio"
-                  [class.is-selected]="theme.theme() === 'light'"
-                  [attr.aria-checked]="theme.theme() === 'light'"
-                  (click)="setTheme('light')" title="Light" aria-label="Light theme">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="12" cy="12" r="4"/>
-              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
-            </svg>
-          </button>
-          <button type="button" class="theme-opt" role="radio"
-                  [class.is-selected]="theme.theme() === 'dark'"
-                  [attr.aria-checked]="theme.theme() === 'dark'"
-                  (click)="setTheme('dark')" title="Dark" aria-label="Dark theme">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
-            </svg>
-          </button>
-        </div>
-      </div>
-    </div>
-
-    <!-- ── About ──────────────────────────────────────────────────────────── -->
-    <p class="sd-group-label">About</p>
-
-    <div class="sd-row-group">
-      <div class="settings-row">
-        <span class="settings-row-label">Connection</span>
-        <span class="settings-row-value"
-              [style.color]="realtime.connectionState() === 'connected' ? 'var(--success)' : 'var(--text-muted)'">
-          {{ realtime.connectionState() === 'connected' ? 'Connected' : 'Disconnected' }}
-        </span>
-      </div>
-    </div>
-
   </div>
 </div>

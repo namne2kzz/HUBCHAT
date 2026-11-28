@@ -1,0 +1,42 @@
+<button #trigger type="button" class="dd-trigger"
+        [id]="triggerId() || null"
+        [attr.aria-label]="ariaLabel() || null"
+        aria-haspopup="listbox"
+        [attr.aria-expanded]="open()"
+        [attr.aria-controls]="open() ? listId : null"
+        [attr.aria-activedescendant]="open() ? activeId() : null"
+        (click)="toggle()"
+        (keydown)="onKeydown($event)">
+  <span class="dd-value">{{ selectedLabel() }}</span>
+  <svg class="dd-caret" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+       stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <polyline points="6 9 12 15 18 9"/>
+  </svg>
+</button>
+
+@if (open()) {
+  <!-- Fixed, so the dialog's overflow cannot clip it; positioned from the trigger's rect. -->
+  <ul class="dd-list" role="listbox" [id]="listId" [attr.aria-label]="ariaLabel() || null"
+      [style.left.px]="pos().left" [style.width.px]="pos().width"
+      [style.maxHeight.px]="pos().maxHeight"
+      [style.top.px]="pos().top" [style.bottom.px]="pos().bottom">
+    @for (opt of options(); track opt.label; let i = $index) {
+      <li class="dd-option"
+          [id]="listId + '-opt-' + i"
+          role="option"
+          [attr.aria-selected]="opt.value === value()"
+          [class.is-active]="i === activeIndex()"
+          [class.is-selected]="opt.value === value()"
+          (click)="select(opt)"
+          (mouseenter)="activeIndex.set(i)">
+        <span class="dd-option-label">{{ opt.label }}</span>
+        @if (opt.value === value()) {
+          <svg class="dd-tick" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+               stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M20 6L9 17l-5-5"/>
+          </svg>
+        }
+      </li>
+    }
+  </ul>
+}

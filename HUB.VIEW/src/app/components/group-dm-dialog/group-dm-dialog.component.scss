@@ -12,7 +12,7 @@
      colour in the theme, so these dialogs read as a black slab against the app behind
      them while the create-channel dialog sat one step lighter. Same surface, same
      border and radius, so every dialog is one material. */
-  background: var(--bg-sidebar); border: 1px solid var(--border-strong); border-radius: var(--radius);
+  background: var(--bg-surface); border: 1px solid var(--border-strong); border-radius: var(--radius);
   box-shadow: var(--shadow-lg); overflow: hidden;
 }
 
@@ -44,7 +44,7 @@
 
 .gdm-search {
   margin: 10px 14px 0; padding: 9px 11px;
-  border: 1px solid var(--border-strong); border-radius: 9px; background: var(--bg-sidebar);
+  border: 1px solid var(--border-strong); border-radius: 9px; background: var(--bg-surface-2);
   color: var(--text-primary); font-size: 0.88rem; outline: none;
   &:focus { border-color: var(--accent-text); }
 }

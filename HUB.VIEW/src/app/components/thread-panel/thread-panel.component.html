@@ -25,6 +25,11 @@
   @if (canPost()) {
     <div class="thread-composer">
       <app-message-input [channelName]="channelName()" (send)="sendReply($event)" />
+      <!-- Spec page 15, note 5: for a reply the whole channel should see, not only followers. -->
+      <label class="thread-also">
+        <input type="checkbox" [checked]="alsoSendToChannel()" (change)="toggleAlsoSend()" />
+        <span>Also send to #{{ channelName() }}</span>
+      </label>
     </div>
   } @else {
     <div class="thread-readonly">Join the channel to reply.</div>

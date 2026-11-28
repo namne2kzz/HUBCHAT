@@ -59,6 +59,7 @@ public static class DependencyInjection
             endpoint.UseEntityFrameworkOutbox<NotificationDbContext>(context));
 
         bus.AddConsumer<UserMentionedConsumer>();
+        bus.AddConsumer<EventReminderDueConsumer>();
         bus.AddConsumer<NotificationCreatedEmailConsumer>();
         return bus;
     }

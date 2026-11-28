@@ -66,7 +66,8 @@ body {
    0.67px near-black outline, invisible on dark. :focus-visible, not :focus, so a mouse
    click never shows the ring. One rule covers every button and link in the app. */
 :where(button, a, [role="button"], [tabindex]:not([tabindex="-1"])):focus-visible {
-  outline: 2px solid var(--accent);
+  /* 3px per the screen spec's a11y line — 2px was hard to see against a busy sidebar. */
+  outline: 3px solid var(--accent);
   outline-offset: 2px;
   border-radius: var(--radius-xs);
 }
@@ -93,7 +94,10 @@ body {
 /* ── App shell — 3-column grid (rail | sub-sidebar | main) ─────────────────── */
 .app-shell {
   display: grid;
-  grid-template-columns: 56px 260px 1fr;
+  /* The channel column tracks the window instead of sitting at 260px everywhere: channel
+     names were truncating on a 1366px laptop while a 2560px screen gave the same 260px.
+     19vw reaches the 240px floor at ~1260px and the 320px ceiling at ~1680px. */
+  grid-template-columns: 56px clamp(240px, 19vw, 320px) 1fr;
   grid-template-rows: 100%;
   height: 100vh;
   overflow: hidden;
@@ -101,25 +105,85 @@ body {
   color: var(--text-primary);
 }
 
-/* Narrow screens: the fixed 56 + 260px columns left only 164px for the chat at 480px wide,
-   which pushed three topbar buttons (Files & media, Search, Channel details) off-screen
-   with no horizontal scroll to reach them. The channel sidebar narrows, then goes away;
-   the rail keeps the channel list reachable. Measured, not guessed: those three buttons
-   sat at x=481-583 on a 480px viewport. */
-@media (max-width: 860px) {
-  .app-shell { grid-template-columns: 56px 200px 1fr; }
+/* ── Tablet (768-1279px): two panes, narrower channel column ────────────────
+   The conversation still needs most of the width, so the channel list drops below the
+   clamp's 240px floor rather than the chat losing its reading measure. */
+@media (max-width: 1279px) {
+  .app-shell { grid-template-columns: 56px 220px 1fr; }
 }
-@media (max-width: 640px) {
-  /* Narrowed, never hidden. Hiding it would use the space better, but only once a channel
-     is actually open -- on the channel-list route the sidebar IS the content. Nothing here
-     says which route is showing: selectedChannelId keeps the last channel after going back
-     to the list, and <main> renders a page component on both routes so :has() cannot tell
-     them apart either. Both were tried and measured. */
-  .app-shell { grid-template-columns: 56px 168px 1fr; }
 
-  /* Topbar narrow-screen rules live in channel-detail-page.component.scss: component
-     styles load after this file, so a media query here lost to the component's own
-     .topbar / .topbar-actions declarations. */
+/* ── Phone (<768px): one pane at a time ─────────────────────────────────────
+   The rail becomes a bottom tab bar, and the channel list and the conversation each take
+   the full width — the conversation slides in over the list and slides back on Back.
+   Both stay mounted so returning to the list keeps its scroll position and the chat keeps
+   its loaded history; `data-pane` on .app-shell decides which one is on screen. */
+@media (max-width: 767px) {
+  .app-shell {
+    grid-template-columns: 100%;
+    grid-template-rows: 1fr auto;
+    /* The viewport unit tracks the browser chrome on mobile; 100vh leaves the composer
+       under the address bar on iOS Safari. */
+    height: 100dvh;
+  }
+
+  .app-shell > .sub-sidebar,
+  .app-shell > .main-col {
+    grid-area: 1 / 1;          /* stacked in the same cell */
+    width: 100%;
+    min-width: 0;
+  }
+
+  .app-shell > .main-col {
+    /* `left`, not `transform`: a transform on this element makes it the containing block for
+       `position: fixed` descendants, which anchored the Details bottom sheet to the pane's
+       bottom edge instead of the viewport's — measured 225px short. `left` moves the pane
+       without that side effect. It is not GPU-composited, but it animates once per navigation. */
+    position: relative;
+    left: 100%;
+    /* visibility is listed so it is DELAYED, not interpolated: without it the pane blinks out
+       at once and the slide-back is never seen. Going the other way the delay is 0s, so the
+       pane is reachable the moment it starts moving in. */
+    transition: left var(--dur-page) var(--ease-out),
+                visibility 0s linear var(--dur-page);
+    /* Off-screen panes must not be reachable by tab or screen reader. */
+    visibility: hidden;
+  }
+  .app-shell[data-pane="chat"] > .main-col {
+    left: 0;
+    visibility: visible;
+    transition: left var(--dur-page) var(--ease-out), visibility 0s;
+  }
+  /* The list stays visible under the incoming pane until it has finished covering it. */
+  .app-shell[data-pane="chat"] > .sub-sidebar {
+    visibility: hidden;
+    transition: visibility 0s linear var(--dur-page);
+  }
+
+  /* A phone shows one pane, so the chat gets the full width and needs no centring inset. */
+  .app-shell > .main-col { background: var(--bg-surface); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-shell > .main-col { transition-duration: var(--dur-page); }
+}
+
+/* ── On-screen keyboard ─────────────────────────────────────────────────────
+   KeyboardInsetService keeps --kb-inset equal to how much of the layout viewport the
+   keyboard covers; lifting the shell by it keeps the composer (and the last message)
+   above the keyboard instead of behind it. Falls back to 0 where VisualViewport is
+   missing, which is the old behaviour. */
+:root { --kb-inset: 0px; }
+
+@media (max-width: 767px) {
+  .app-shell {
+    padding-bottom: var(--kb-inset);
+    transition: padding-bottom var(--dur-fast) var(--ease-out);
+  }
+}
+
+/* 16px minimum on touch: iOS Safari zooms the page when a focused field is any smaller. */
+@media (pointer: coarse) {
+  input, textarea, select { font-size: 16px; }
 }
 
 /* ── Rail (narrow icon strip) ───────────────────────────────────────────────── */
@@ -134,6 +198,9 @@ body {
   overflow: hidden;
 }
 .rail-top    { display: flex; flex-direction: column; align-items: center; gap: 4px; flex: 1; }
+/* The phone override for .rail-top lives further down, inside @media (max-width: 767px).
+   It is declared AFTER this rule on purpose: both have the same specificity, so source order
+   decides, and this rule used to win and leave the bottom tab bar stacked vertically. */
 .rail-bottom { display: flex; flex-direction: column; align-items: center; padding-bottom: 4px; }
 .rail-ws-icon {
   width: 36px; height: 36px; border-radius: 10px; margin-bottom: 4px; flex-shrink: 0;
@@ -154,6 +221,8 @@ body {
 .rail-btn:hover  { background: var(--bg-hover); color: var(--text-primary); }
 .rail-btn.is-active { background: var(--bg-active); color: var(--accent-text); }
 .rail-icon { width: 20px; height: 20px; }
+/* Labels belong to the mobile bottom bar only; the desktop rail stays icons + tooltips. */
+.rail-label { display: none; }
 .rail-badge {
   position: absolute; top: 4px; right: 4px;
   min-width: 16px; height: 16px; padding: 0 4px;
@@ -162,14 +231,24 @@ body {
   background: var(--accent); border-radius: 999px;
   border: 2px solid var(--rail-bg);
 }
-.rail-user-wrap { position: relative; }
+/* A button since it opens the account menu: the UA chrome has to go, the hit area stays. */
+.rail-user-wrap {
+  position: relative;
+  display: block;
+  padding: 0;
+  background: transparent;
+  border: none;
+  border-radius: 999px;
+  cursor: pointer;
+}
 .rail-avatar {
   width: 32px; height: 32px; border-radius: 999px;
   display: flex; align-items: center; justify-content: center;
   font-weight: 700; font-size: 13px; color: var(--avatar-fg);
   background: var(--avatar-bg);
-  cursor: default;
+  transition: filter var(--dur-fast) var(--ease-out);
 }
+.rail-user-wrap:hover .rail-avatar { filter: brightness(1.12); }
 
 /* ── Sub-sidebar (context panel) ────────────────────────────────────────────── */
 .sub-sidebar {
@@ -191,9 +270,16 @@ body {
 .sub-ws-info { display: flex; flex-direction: column; min-width: 0; flex: 1; }
 .sub-ws-name { font-size: 0.875rem; font-weight: 700; color: var(--text-primary); margin: 0; line-height: 1.3; }
 .sub-scroll  { flex: 1; overflow-y: auto; padding: 6px 6px 12px; }
+/* Opt-in column layout: lets a trailing item (Sign out) use margin-top:auto to sit at the bottom.
+   Not on .sub-scroll itself — the channel list relies on normal block flow. */
+.sub-scroll--column { display: flex; flex-direction: column; min-height: 0; }
 .sub-section { padding: 10px 0 4px; }
 .sub-empty   { font-size: 0.8rem; color: var(--text-muted); padding: 4px 10px; }
-.sub-loading { display: flex; justify-content: center; padding: 16px; }
+/* Sidebar list placeholder: one line per row, matching .nav-item's padding and height so the
+   channel list does not jump as it loads. */
+.sub-skeleton { padding: 2px 0; }
+.sub-skeleton-row { padding: 0.3rem 0.7rem; }
+.sub-skeleton-row .skeleton { height: 1.05rem; border-radius: var(--radius-sm); }
 
 .section-label {
   display: block;
@@ -247,6 +333,14 @@ body {
 }
 .settings-resume:hover { background: var(--accent-hover); }
 
+/* Link out to a setting that lives in DASHBOARD rather than here (e.g. timezone). */
+.settings-link {
+  display: inline-block; padding: 2px 12px 6px;
+  font-size: 0.72rem; font-weight: 600;
+  color: var(--accent-text); text-decoration: none;
+}
+.settings-link:hover { text-decoration: underline; }
+
 .settings-row {
   display: flex; align-items: center; justify-content: space-between;
   padding: 6px 10px; font-size: 0.82rem;
@@ -267,20 +361,31 @@ body {
 .settings-avatar-wrap { position: relative; flex-shrink: 0; }
 .settings-avatar-wrap .presence-dot-sm { right: 0; bottom: 0; width: 11px; height: 11px; }
 
-/* Status picker */
-.status-option {
-  width: calc(100% - 16px); margin: 1px 8px;
-  display: flex; align-items: center; gap: 9px;
-  padding: 8px 10px; border-radius: var(--radius-sm);
-  background: transparent; border: 1px solid transparent; cursor: pointer;
-  color: var(--text-secondary); font-size: 0.84rem; text-align: left;
-  transition: background .12s, border-color .12s;
+/* Status picker — a segmented control, not stacked rows. Picking a presence is ONE choice, so it
+   gets one row; three full-width buttons read as three peers of "More settings" / "Sign out". */
+.status-seg {
+  display: flex; gap: 2px;
+  width: calc(100% - 16px); margin: 0 8px;
+  padding: 2px;
+  background: var(--bg-surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
 }
-.status-option:hover { background: var(--bg-hover); }
-.status-option.is-selected { background: var(--bg-active); border-color: var(--border-strong); color: var(--text-primary); }
+.status-seg-opt {
+  flex: 1; min-width: 0;
+  display: flex; align-items: center; justify-content: center; gap: 5px;
+  /* 26px keeps the row compact while staying a comfortable tap target with the 2px track padding. */
+  min-height: 26px; padding: 4px 6px;
+  background: transparent; border: none; border-radius: 6px;
+  color: var(--text-muted); font-size: 0.78rem; font-family: inherit;
+  cursor: pointer; transition: background .12s, color .12s;
+}
+.status-seg-opt:hover { background: var(--bg-hover); color: var(--text-primary); }
+.status-seg-opt.is-selected { background: var(--bg-active); color: var(--text-primary); font-weight: 600; }
+.status-seg-opt:focus-visible { outline: 2px solid var(--accent-text); outline-offset: -2px; }
+.status-seg-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
 .status-dot { width: 9px; height: 9px; border-radius: 999px; flex-shrink: 0; }
-.status-option-label { flex: 1; min-width: 0; }
-.status-check { color: var(--accent-text); flex-shrink: 0; }
 .settings-hint { font-size: 0.72rem; color: var(--text-muted); padding: 4px 12px 0; }
 
 /* Custom status (CF-19) — chip under the profile card */
@@ -337,7 +442,8 @@ body {
 .sub-search-wrap {
   padding: 8px 8px 4px;
   flex-shrink: 0;
-  border-bottom: 1px solid var(--border);
+  /* No bottom rule: the search box already has its own border, so a second line directly
+     under it read as a stray divider rather than a boundary. */
 }
 .sub-search-box {
   display: flex; align-items: center; gap: 7px;
@@ -361,11 +467,6 @@ body {
   color: var(--bg-app); opacity: 0.7; transition: opacity .12s;
 }
 .sub-search-clear:hover { opacity: 1; }
-
-/* ── Send button — always visible, dims when empty ───────────────────────────── */
-.send-btn { transition: background .12s, opacity .15s; }
-.send-btn:disabled { opacity: 0.35; cursor: not-allowed; }
-.send-btn:not(:disabled) { opacity: 1; }
 
 /* ── Legacy sidebar (kept for backwards compat with non-shell pages) ─────────── */
 .sidebar {
@@ -424,11 +525,16 @@ body {
 .user-chip:hover { background: var(--bg-hover); }
 .icon-btn {
   display: inline-flex; align-items: center; justify-content: center;
-  width: 30px; height: 30px; border-radius: 8px;
+  /* 34px desktop / 44px touch, per the spec's icon-button rule. */
+  width: 34px; height: 34px; border-radius: 8px;
   color: var(--text-muted); background: transparent; border: none; cursor: pointer;
   transition: background .12s, color .12s;
 }
 .icon-btn:hover { background: var(--bg-hover); color: var(--text-primary); }
+
+@media (pointer: coarse) {
+  .icon-btn { width: var(--touch); height: var(--touch); }
+}
 
 /* Avatars */
 .avatar {
@@ -470,6 +576,32 @@ body {
 }
 .conn-dot { width: 7px; height: 7px; border-radius: 999px; }
 
+/* ── Member pill: stacked faces + count (spec page 3) ─────────────────────── */
+.member-pill {
+  display: inline-flex; align-items: center; gap: 0.4rem;
+  padding: 0.2rem 0.5rem 0.2rem 0.3rem;
+  border: 1px solid var(--border); border-radius: 999px;
+  background: transparent; cursor: pointer;
+  transition: background 0.12s, border-color 0.12s;
+}
+.member-pill:hover { background: var(--bg-hover); border-color: var(--border-strong); }
+
+.member-faces { display: inline-flex; }
+/* Overlap, with a ring in the bar's own colour so each face stays separate. */
+.member-face {
+  width: 20px; height: 20px; border-radius: 999px;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 10px; font-weight: 700;
+  color: var(--avatar-fg); background: var(--avatar-bg);
+  box-shadow: 0 0 0 2px var(--bg-surface);
+}
+.member-face + .member-face { margin-left: -6px; }
+
+.member-count {
+  font-size: 0.72rem; font-weight: 600; color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
 /* ── Channel list cards ─────────────────────────────────────────────────────── */
 .chan-row {
   display: flex; align-items: center; gap: 0.75rem;
@@ -507,7 +639,9 @@ body {
 /* ── Composer ───────────────────────────────────────────────────────────────── */
 /* Bottom padding matches the sides: 1rem underneath left a visible dead strip below the
    hint line, since the hint already carries its own margin. */
-.composer { padding: 0.75rem 1.25rem 0.5rem; }
+/* 16px sides, the same as .bubble-row, so the composer's frame lines up with the bubbles
+   above it instead of sitting 4px inside them. */
+.composer { padding: 0.75rem 1rem 0.5rem; }
 .composer-box {
   display: flex; align-items: flex-end; gap: 0.5rem;
   padding: 0.55rem 0.6rem 0.55rem 0.9rem;
@@ -522,14 +656,31 @@ body {
   font-family: inherit;
 }
 .composer-input::placeholder { color: var(--text-muted); }
+/* ── Send ───────────────────────────────────────────────────────────────────
+   One of the three places the spec allows the gradient (logo, FAB, Send), and only
+   once there is something to send. Empty, it is a quiet outline rather than a faded
+   copy of the live button: opacity on the solid fill made it look broken. */
 .send-btn {
   display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
-  width: 34px; height: 34px; border-radius: 10px; border: none; cursor: pointer;
-  color: var(--accent-contrast); background: var(--accent); transition: background .12s, opacity .12s;
+  width: 34px; height: 34px; border-radius: 10px; cursor: pointer;
+  border: 1px solid var(--border-strong);
+  color: var(--text-muted); background: transparent;
+  transition: background .12s, color .12s, border-color .12s;
 }
-.send-btn:hover { background: var(--accent-hover); }
-.send-btn:disabled { opacity: 0.4; cursor: not-allowed; }
-.composer-hint { font-size: 0.66rem; color: var(--text-muted); margin: 0.2rem 0 0 0.25rem; }
+.send-btn:disabled { cursor: not-allowed; }
+/* Live: the gradient, full contrast ink, no border. */
+.send-btn-ready {
+  color: var(--accent-contrast);
+  background: var(--accent-gradient);
+  border-color: transparent;
+}
+.send-btn-ready:hover { background: var(--accent-hover); }
+
+@media (pointer: coarse) {
+  .send-btn { width: var(--touch); height: var(--touch); }
+}
+/* No left margin: the hint lines up with the box above it, not 4px inside it. */
+.composer-hint { font-size: 0.66rem; color: var(--text-muted); margin: 0.2rem 0 0; }
 
 /* Page headings + generic surfaces */
 .page-wrap { display: flex; flex-direction: column; height: 100%; padding: 1.5rem; overflow-y: auto; }
@@ -710,16 +861,30 @@ body {
 }
 @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
 .dialog-panel {
-  width: 100%; max-width: 480px; margin: 1rem;
-  /* --bg-sidebar: the same colour as the nav rail/sidebar, so a dialog reads as part of
-     the app's own chrome rather than a lighter card floating over it. */
-  background: var(--bg-sidebar);
+  width: 100%; max-width: 580px; margin: 1rem;
+  /* Draggable from the corner: resize needs something to grow into, so the cap is a starting
+     width rather than a ceiling — once dragged, the inline size wins. 420px is the narrowest
+     the two-column visibility cards survive. */
+  resize: both;
+  overflow: auto;
+  min-width: 420px;
+  max-height: calc(100vh - 2rem);
+  /* --bg-surface: a modal has to read as a layer ABOVE the app. --bg-sidebar is the
+     darkest token in the theme (#0B0B0A), darker than --bg-app, so a dialog painted with
+     it sank into the page instead of floating over it. */
+  background: var(--bg-surface);
   border: 1px solid var(--border-strong);
   border-radius: var(--radius);
-  box-shadow: var(--shadow);
+  box-shadow: var(--shadow-lg);
   animation: slideUp .18s ease-out;
 }
 @keyframes slideUp { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+
+/* Phone: the dialog already fills the screen, so a drag handle is a corner that does nothing,
+   and a 420px floor would push it off a 390px viewport. */
+@media (max-width: 767px) {
+  .dialog-panel { resize: none; min-width: 0; }
+}
 /* Dialog header rule.
    A flat --bg-surface header was indistinguishable from the body below it, so a dialog
    read as one undivided slab. One orange rule under the header marks it, fading out to
@@ -731,10 +896,10 @@ body {
 .is-dialog-header {
   display: flex; align-items: center; justify-content: space-between;
   padding: 0.7rem 1rem;
-  /* A flat 1px rule at 55% accent, not a gradient: the gradient faded to nothing on the
-     right and read as an unfinished line, and a solid 2px bar was louder than the title
-     above it. This marks the header without shouting. */
-  border-bottom: 1px solid color-mix(in srgb, var(--accent) 55%, transparent);
+  /* A plain hairline, the same one used between rows inside the dialog. An accent-tinted rule
+     here coloured the top of every dialog, which the design does not have: the header is a
+     divider, not a brand mark. */
+  border-bottom: 1px solid var(--border);
   background-image: none;
 }
 .dialog-header h2, .dialog-title { margin: 0; font-size: 1rem; font-weight: 700; color: var(--text-primary); }
@@ -753,13 +918,11 @@ body {
 
 /* Type picker */
 .type-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; }
-/* --bg-surface, not --bg-sunken: the panel itself is now --bg-sidebar, and in dark both
-   of those resolve to #0B0B0A, so a sunken field would be invisible against it. This is
-   the lighter, raised field the dashboard uses. */
+/* --bg-surface-2: a well inside the dialog, one step below the panel's --bg-surface. */
 .type-btn {
   display: flex; align-items: flex-start; gap: 0.6rem;
   padding: 0.5rem 0.65rem; border-radius: var(--radius-sm);
-  border: 1px solid var(--border); background: var(--bg-surface);
+  border: 1px solid var(--border); background: var(--bg-surface-2);
   cursor: pointer; transition: border-color .12s, background .12s; text-align: left;
 }
 .type-btn:hover { border-color: var(--border-strong); }
@@ -774,35 +937,62 @@ body {
 .field-optional { font-size: 0.68rem; color: var(--text-muted); font-weight: 400; margin-left: 0.25rem; }
 .field-input {
   width: 100%; padding: 0.45rem 0.7rem; font-size: 0.875rem; font-family: inherit;
-  color: var(--text-primary); background: var(--bg-surface);
+  color: var(--text-primary); background: var(--bg-surface-2);
   border: 1px solid var(--border-strong); border-radius: var(--radius-sm);
   transition: border-color .15s, box-shadow .15s;
 }
 .field-input::placeholder { color: var(--text-muted); }
 .field-input:focus { outline: none; border-color: var(--accent-text); box-shadow: 0 0 0 3px var(--accent-soft); }
-.name-wrap { display: flex; align-items: center; gap: 0; overflow: hidden; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--bg-surface); transition: border-color .15s, box-shadow .15s; }
+.name-wrap { display: flex; align-items: center; gap: 0; overflow: hidden; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--bg-surface-2); transition: border-color .15s, box-shadow .15s; }
 .name-wrap:focus-within { border-color: var(--accent-text); box-shadow: 0 0 0 3px var(--accent-soft); }
 .name-hash { padding: 0.45rem 0 0.45rem 0.7rem; color: var(--text-muted); font-size: 1rem; font-weight: 600; user-select: none; flex-shrink: 0; }
 .name-input { flex: 1; padding: 0.45rem 0.7rem 0.45rem 0.25rem; font-size: 0.875rem; font-family: inherit; color: var(--text-primary); background: transparent; border: none; outline: none; }
 .name-input::placeholder { color: var(--text-muted); }
 
 /* Buttons */
+/* Button scale from the spec's component inventory (page 19): one height and radius for
+   every variant, 36px on a pointer device and 48px on touch, so they line up in a row. */
+.btn-primary, .btn-secondary, .btn-ghost, .btn-danger {
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem;
+  height: 36px; padding: 0 1.1rem;
+  font-size: 0.875rem; font-weight: 600; font-family: inherit;
+  border-radius: 10px; border: 1px solid transparent;
+  cursor: pointer; white-space: nowrap;
+  transition: background .12s, color .12s, border-color .12s, opacity .12s;
+}
+.btn-primary:disabled, .btn-secondary:disabled,
+.btn-ghost:disabled, .btn-danger:disabled { opacity: 0.5; cursor: not-allowed; }
+
+@media (pointer: coarse) {
+  .btn-primary, .btn-secondary, .btn-ghost, .btn-danger { height: 48px; border-radius: 14px; }
+}
+
 .btn-primary {
-  display: inline-flex; align-items: center; gap: 0.4rem;
-  padding: 0.55rem 1.1rem; font-size: 0.875rem; font-weight: 600;
-  color: var(--accent-contrast); background: var(--accent); border: none; border-radius: var(--radius-sm);
-  cursor: pointer; transition: background .12s, opacity .12s;
+  color: var(--accent-contrast); background: var(--accent);
 }
-.btn-primary:hover { background: var(--accent-hover); }
-.btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+.btn-primary:hover:not(:disabled) { background: var(--accent-hover); }
+
+/* The single gradient CTA per screen (spec: gradient only on logo, FAB and Send). */
+.btn-cta {
+  color: var(--accent-contrast); background: var(--accent-gradient); border-color: transparent;
+}
+
 .btn-secondary {
-  display: inline-flex; align-items: center;
-  padding: 0.55rem 1.1rem; font-size: 0.875rem; font-weight: 500;
-  color: var(--text-secondary); background: transparent;
-  border: 1px solid var(--border-strong); border-radius: var(--radius-sm);
-  cursor: pointer; transition: background .12s, color .12s;
+  font-weight: 500;
+  color: var(--text-secondary); background: transparent; border-color: var(--border-strong);
 }
-.btn-secondary:hover { background: var(--bg-hover); color: var(--text-primary); }
+.btn-secondary:hover:not(:disabled) { background: var(--bg-hover); color: var(--text-primary); }
+
+.btn-ghost {
+  font-weight: 500;
+  color: var(--text-secondary); background: transparent;
+}
+.btn-ghost:hover:not(:disabled) { background: var(--bg-hover); color: var(--text-primary); }
+
+.btn-danger {
+  color: var(--danger-text); background: transparent; border-color: var(--danger-border);
+}
+.btn-danger:hover:not(:disabled) { background: var(--danger-soft); }
 .spinner-sm {
   width: 14px; height: 14px; border: 1.5px solid transparent;
   border-top-color: currentColor; border-radius: 999px; animation: spin .7s linear infinite;
@@ -891,3 +1081,361 @@ body {
 /* Avatar fills — `avatarClass` values coming from the API map onto these. */
 .avatar-accent  { background: var(--avatar-bg);       color: var(--avatar-fg); }
 .avatar-neutral { background: var(--gray-500);        color: var(--gray-0); }
+
+/* ════════════════════════════════════════════════════════════════════════════
+   COMPONENT LIBRARY (screen spec page 19)
+   Shared primitives used across every screen. Defined once here because several
+   live inside [innerHTML] or are used by many components; scoped copies drifted.
+   ════════════════════════════════════════════════════════════════════════════ */
+
+/* ── Chips & filters ──────────────────────────────────────────────────────── */
+.chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  height: 28px; padding: 0 10px;
+  font-size: 0.78rem; font-weight: 600; font-family: inherit;
+  color: var(--text-secondary); background: var(--bg-surface-2);
+  border: 1px solid var(--border); border-radius: 999px;
+  cursor: pointer; white-space: nowrap;
+  transition: background .12s, color .12s, border-color .12s;
+}
+.chip:hover { background: var(--bg-hover); color: var(--text-primary); }
+.chip.is-active {
+  color: var(--accent-contrast); background: var(--accent); border-color: transparent;
+}
+/* The count that rides along inside a filter chip ("Unread 2"). */
+.chip-count {
+  min-width: 16px; padding: 0 4px;
+  font-size: 0.68rem; font-weight: 800; text-align: center;
+  border-radius: 999px;
+  color: var(--accent-contrast); background: var(--accent);
+}
+.chip.is-active .chip-count { color: var(--accent); background: var(--accent-contrast); }
+/* Removable chip (a picked person in "Add members"). */
+.chip-remove {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 16px; height: 16px; margin-right: -4px;
+  color: inherit; background: none; border: none; border-radius: 999px; cursor: pointer;
+  opacity: 0.7;
+}
+.chip-remove:hover { opacity: 1; background: var(--bg-hover); }
+
+@media (pointer: coarse) {
+  .chip { height: 34px; padding: 0 14px; }
+}
+
+/* ── Tags (role, connection) — not interactive, so no hover ───────────────── */
+.tag {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 1px 7px;
+  font-size: 0.68rem; font-weight: 700; letter-spacing: 0.01em;
+  color: var(--text-secondary); background: var(--bg-surface-2);
+  border: 1px solid var(--border); border-radius: 999px;
+}
+.tag-accent { color: var(--accent-text); background: var(--accent-subtle); border-color: var(--accent-soft); }
+.tag-success { color: var(--success); background: var(--success-soft); border-color: transparent; }
+
+/* ── Toast — bottom centre, 4s, role=status (spec page 19) ────────────────── */
+.toast-host {
+  position: fixed;
+  /* Above the composer, never over it; clears the mobile tab bar + home indicator. */
+  bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 80;
+  display: flex; flex-direction: column; align-items: center; gap: 8px;
+  pointer-events: none;
+}
+.toast {
+  display: flex; align-items: center; gap: 12px;
+  max-width: min(92vw, 420px);
+  padding: 10px 12px 10px 14px;
+  font-size: 0.84rem;
+  color: var(--text-primary); background: var(--bg-surface);
+  border: 1px solid var(--border-strong); border-radius: var(--radius);
+  box-shadow: var(--shadow-lg);
+  pointer-events: auto;
+  animation: toast-in var(--dur-base) var(--ease-out);
+}
+.toast-text { flex: 1; min-width: 0; }
+.toast-action {
+  flex-shrink: 0;
+  font: inherit; font-weight: 700;
+  color: var(--accent-text); background: none; border: none; cursor: pointer;
+  padding: 2px 4px; border-radius: var(--radius-xs);
+}
+.toast-action:hover { background: var(--bg-hover); }
+@keyframes toast-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* ── Banner — fixed strip at the top (offline, permissions) ───────────────── */
+.banner {
+  display: flex; align-items: center; gap: 10px;
+  padding: 8px 14px;
+  font-size: 0.82rem; font-weight: 500;
+  color: var(--text-primary); background: var(--warning-soft);
+  border-bottom: 1px solid var(--border);
+}
+.banner-danger { color: var(--danger-text); background: var(--danger-soft); }
+.banner-success { color: var(--success); background: var(--success-soft); }
+/* Amber (spec page 17 note 5): the network is up but the server is not answering — worth a
+   warning, not the red reserved for being offline outright. */
+.banner-warning { color: var(--warning-text); background: var(--warning-soft); }
+.banner-actions { margin-left: auto; display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+
+/* ── Skeleton — keeps the shape it is standing in for, so nothing jumps ───── */
+.skeleton {
+  background: linear-gradient(
+    90deg,
+    var(--bg-surface-2) 25%,
+    var(--bg-hover) 37%,
+    var(--bg-surface-2) 63%
+  );
+  background-size: 400% 100%;
+  animation: skeleton-sweep 1.4s ease infinite;
+  border-radius: var(--radius-sm);
+}
+@keyframes skeleton-sweep {
+  from { background-position: 100% 50%; }
+  to   { background-position: 0 50%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .skeleton { animation: none; }
+  .toast { animation: none; }
+}
+
+/* Visually hidden but read aloud. The recipe was duplicated in three components with a comment
+   noting no shared helper existed; the skeletons need it in five more places, so here it is. */
+.sr-only {
+  position: absolute;
+  width: 1px; height: 1px;
+  margin: -1px; padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Shapes to compose a skeleton from. Each inherits .skeleton's sweep and its reduced-motion
+   opt-out, so a caller writes `class="skeleton skeleton-line"` and gets both for free. */
+.skeleton-line { height: 0.75rem; }
+.skeleton-line-sm { height: 0.625rem; }
+/* Short/medium lines so a stack of rows does not read as a solid block. */
+.skeleton-w-40 { width: 40%; }
+.skeleton-w-60 { width: 60%; }
+.skeleton-w-75 { width: 75%; }
+.skeleton-w-90 { width: 90%; }
+.skeleton-circle { border-radius: 999px; flex-shrink: 0; }
+/* A row of avatar + two lines, the shape most lists in this app take. */
+.skeleton-row {
+  display: flex; align-items: center; gap: 10px;
+  padding: 8px 12px;
+}
+.skeleton-row-text { display: flex; flex-direction: column; gap: 6px; flex: 1; min-width: 0; }
+
+/* ── Segmented control (Day/Week/Month, Active/Away/DND) ──────────────────── */
+.segmented {
+  display: inline-flex; align-items: center; gap: 2px;
+  padding: 2px;
+  background: var(--bg-surface-2);
+  border: 1px solid var(--border); border-radius: 10px;
+}
+.segmented-opt {
+  padding: 5px 12px;
+  font-size: 0.8rem; font-weight: 600; font-family: inherit;
+  color: var(--text-secondary); background: transparent;
+  /* Transparent rather than none, so the active border does not shift the other options. */
+  border: 1px solid transparent; border-radius: 8px; cursor: pointer;
+  transition: background .12s, color .12s;
+}
+.segmented-opt:hover { color: var(--text-primary); }
+/* A border as well as the lift: on a dark theme two adjacent surfaces differ by very little,
+   and "which one is selected" must not rest on that difference alone. */
+.segmented-opt.is-active {
+  color: var(--text-primary);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--shadow-sm);
+}
+
+@media (pointer: coarse) {
+  .segmented-opt { padding: 9px 14px; }
+}
+
+/* ── Underline tabs (modals) vs pill tabs (panels) — spec page 4 note 1 ───── */
+.tabs-underline { display: flex; align-items: center; gap: 2px; border-bottom: 1px solid var(--border); }
+.tabs-underline-opt {
+  position: relative;
+  padding: 9px 12px;
+  font-size: 0.82rem; font-weight: 600; font-family: inherit;
+  color: var(--text-muted); background: transparent; border: none; cursor: pointer;
+  transition: color .12s;
+}
+.tabs-underline-opt:hover { color: var(--text-primary); }
+.tabs-underline-opt.is-active { color: var(--accent-text); }
+.tabs-underline-opt.is-active::after {
+  content: ""; position: absolute; left: 8px; right: 8px; bottom: -1px;
+  height: 2px; background: var(--accent); border-radius: 2px 2px 0 0;
+}
+
+/* ── Empty state ──────────────────────────────────────────────────────────── */
+.empty-state {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 6px; padding: 32px 20px; text-align: center;
+  color: var(--text-muted);
+}
+.empty-state-title { font-size: 0.9rem; font-weight: 600; color: var(--text-primary); }
+.empty-state-sub { font-size: 0.8rem; max-width: 36ch; }
+
+/* ════════════════════════════════════════════════════════════════════════════
+   DISPLAY PREFERENCES (screen spec 12)
+   UserSettingsService writes --msg-font-size and data-density / data-reduce-motion
+   onto <html>; everything below reads them, so no component needs the service.
+   ════════════════════════════════════════════════════════════════════════════ */
+:root { --msg-font-size: 16px; --density-gap: 1; }
+
+/* Compact squeezes the vertical rhythm only — line length and hit targets stay put. */
+:root[data-density="compact"] { --density-gap: 0.65; }
+
+/* Message bodies follow the chosen text size; the rest of the UI does not scale with it,
+   so navigation stays where muscle memory expects. */
+.bubble, .md-code, .bub-content { font-size: var(--msg-font-size); }
+
+/* An explicit "reduce motion" override, for people whose OS setting says otherwise. */
+:root[data-reduce-motion="reduce"] * {
+  animation-duration: var(--dur-fast) !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: var(--dur-fast) !important;
+}
+
+/* ── Event colours ───────────────────────────────────────────────────────────
+   Used by the calendar grid and by the event dialog's colour picker, so they are
+   global rather than scoped to either. `color` drives dots and left borders via
+   currentColor; --evt-fg/--evt-bg feed filled bars, week blocks and swatches. */
+.evt-blue   { color: var(--evt-blue-fg);   --evt-fg: var(--evt-blue-fg);   --evt-bg: var(--evt-blue-bg); }
+.evt-green  { color: var(--evt-green-fg);  --evt-fg: var(--evt-green-fg);  --evt-bg: var(--evt-green-bg); }
+.evt-amber  { color: var(--evt-amber-fg);  --evt-fg: var(--evt-amber-fg);  --evt-bg: var(--evt-amber-bg); }
+.evt-red    { color: var(--evt-red-fg);    --evt-fg: var(--evt-red-fg);    --evt-bg: var(--evt-red-bg); }
+.evt-purple { color: var(--evt-purple-fg); --evt-fg: var(--evt-purple-fg); --evt-bg: var(--evt-purple-bg); }
+.evt-slate  { color: var(--evt-slate-fg);  --evt-fg: var(--evt-slate-fg);  --evt-bg: var(--evt-slate-bg); }
+
+/* ── Phone rail → bottom tab bar ────────────────────────────────────────────
+   Declared at the end of the file, after the desktop .rail-top / .rail-bottom rules:
+   those have the same specificity, so a media query placed above them loses on source
+   order and the bar stays stacked vertically. Measured at 390px: nav was 225px tall. */
+@media (max-width: 767px) {
+  /* 16px minimum on anything focusable: iOS Safari zooms the page when a focused field's text
+     is smaller, and never zooms back out. Measured before this: search 12.8px, composer 14.4px. */
+  .sub-search-input,
+  .composer-input {
+    font-size: 1rem;
+  }
+
+  /* Channel and DM rows were 31px; a list people tap all day needs the full target. */
+  .nav-item { min-height: var(--touch); }
+  /* The placeholder follows, or the list shifts by 18px a row when the channels land. */
+  .sub-skeleton-row { min-height: var(--touch); display: flex; align-items: center; }
+
+  /* The "+" icons stay 24px — scaling them up would make the sidebar headings top-heavy — but
+     an invisible overlay gives the finger the 44px it needs. */
+  .icon-btn-xs {
+    position: relative;
+  }
+  .icon-btn-xs::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: var(--touch);
+    height: var(--touch);
+    transform: translate(-50%, -50%);
+  }
+
+  /* Rail → bottom tab bar, inside the thumb's reach and clear of the iPhone home bar.
+     The base .rail is a 10px-padded column; everything it sets has to be undone here. */
+  .app-shell > .rail {
+    grid-area: 2 / 1;
+    flex-direction: row;
+    align-items: center;
+    width: 100%;
+    height: auto;
+    padding: 0 0 env(safe-area-inset-bottom, 0);
+    border-right: none;
+    border-top: 1px solid var(--border);
+  }
+  .rail-top {
+    flex-direction: row;
+    justify-content: space-around;
+    gap: 0;
+    padding: 4px 0;
+  }
+  /* The three tabs live in .rail-top and You in .rail-bottom, so even quarters need the two
+     groups weighted 3:1 — otherwise You shrinks to its own width while the others share the rest. */
+  .rail-bottom { flex-direction: row; padding: 0; flex: 1; }
+
+  /* Bottom bar: icon over label, four equal tabs (spec page 10). The avatar is the fourth,
+     so it is laid out as a peer rather than as trailing furniture. */
+  .rail-top { flex: 3; }
+  .rail-btn,
+  .rail-user-wrap {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    width: auto;
+    min-width: var(--touch);
+    /* Same height as the other three tabs, not 48px: they measured 44 and this one 48, so
+       "You" sat 2px proud of the row. */
+    height: var(--touch);
+  }
+  /* 20px to match the tab icons; the desktop rail's 32px avatar made this column taller
+     than its neighbours. */
+  .rail-user-wrap .rail-avatar { width: 20px; height: 20px; font-size: 10px; }
+  .rail-label {
+    display: block;
+    font-size: var(--fs-label);
+    font-weight: 600;
+    line-height: 1;
+    /* Not `inherit`: the button's idle colour is tuned for a 20px icon and left 11px text at
+       4.05:1 (light) / 4.44 (dark), both under AA. The active tab keeps the inherited accent. */
+    color: var(--text-secondary);
+  }
+  .rail-btn.is-active .rail-label { color: inherit; }
+  /* The badge pins to the icon, not the button, now that the button is two rows tall. */
+  .rail-btn .rail-badge { top: 2px; right: 50%; margin-right: -18px; }
+  /* The presence dot rides the avatar; without this it centres on the whole two-row button. */
+  .rail-user-wrap .presence-dot-sm { top: 22px; right: 50%; margin-right: -14px; }
+  /* The workspace initial and the divider are desktop-only furniture: the bar has no room,
+     and the sidebar header above it already names the workspace. */
+  .rail-ws-icon, .rail-divider { display: none; }
+  .rail-btn { width: var(--touch); height: var(--touch); }
+
+}
+
+/* ── Avatar colours ────────────────────────────────────────────────────────
+   DASHBOARD sends Tailwind-style class names (bg-violet-600, …) with every user
+   profile, but HUB has no Tailwind, so none of them matched and every avatar in the
+   app fell back to one grey. These map those names onto the avatar tokens. Each
+   Measured against white, not assumed: orange/amber/green/teal/cyan at 600 only reach
+   3.3-3.6:1, so those use their 700 value instead. Every pair below is >= 4.5:1. */
+.bg-slate-600   { --avatar-bg: #475569; --avatar-fg: #FFFFFF; }
+.bg-gray-600    { --avatar-bg: #4B5563; --avatar-fg: #FFFFFF; }
+.bg-red-600     { --avatar-bg: #DC2626; --avatar-fg: #FFFFFF; }
+.bg-orange-600  { --avatar-bg: #C2410C; --avatar-fg: #FFFFFF; }
+.bg-amber-600   { --avatar-bg: #92400E; --avatar-fg: #FFFFFF; }
+.bg-green-600   { --avatar-bg: #15803D; --avatar-fg: #FFFFFF; }
+.bg-emerald-600 { --avatar-bg: #047857; --avatar-fg: #FFFFFF; }
+.bg-teal-600    { --avatar-bg: #0F766E; --avatar-fg: #FFFFFF; }
+.bg-cyan-600    { --avatar-bg: #155E75; --avatar-fg: #FFFFFF; }
+.bg-blue-600    { --avatar-bg: #2563EB; --avatar-fg: #FFFFFF; }
+.bg-indigo-600  { --avatar-bg: #4F46E5; --avatar-fg: #FFFFFF; }
+.bg-violet-600  { --avatar-bg: #7C3AED; --avatar-fg: #FFFFFF; }
+.bg-purple-600  { --avatar-bg: #9333EA; --avatar-fg: #FFFFFF; }
+.bg-pink-600    { --avatar-bg: #BE185D; --avatar-fg: #FFFFFF; }
+.bg-rose-600    { --avatar-bg: #BE123C; --avatar-fg: #FFFFFF; }
+
+/* Named fallbacks the client itself uses when no profile has loaded yet. */
+.avatar-accent  { --avatar-bg: var(--accent); --avatar-fg: var(--accent-contrast); }

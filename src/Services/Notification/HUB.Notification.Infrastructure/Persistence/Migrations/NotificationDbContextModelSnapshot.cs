@@ -40,6 +40,9 @@ namespace HUB.Notification.Infrastructure.Persistence.Migrations
                     b.Property<bool>("IsRead")
                         .HasColumnType("boolean");
 
+                    b.Property<DateTime?>("OccursAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("Preview")
                         .IsRequired()
                         .HasMaxLength(280)
@@ -50,6 +53,9 @@ namespace HUB.Notification.Infrastructure.Persistence.Migrations
 
                     b.Property<Guid?>("SourceId")
                         .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("SnoozedUntil")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<int>("Type")
                         .HasColumnType("integer");

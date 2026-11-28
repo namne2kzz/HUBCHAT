@@ -1,17 +1,30 @@
 <div class="flex flex-col h-full">
 
  @if (!hasSelection()) {
-  <!-- ── Empty state: no channel selected ─────────────────────────────────── -->
-  <div class="flex flex-1 flex-col items-center justify-center text-center px-6" style="color:var(--text-muted)">
-    <div style="font-size:2.25rem;opacity:0.7">💬</div>
-    <p class="mt-3 text-sm font-semibold" style="color:var(--text-primary)">No channel selected</p>
-    <p class="mt-1 text-xs">Pick a channel or a direct message from the sidebar to start chatting.</p>
-  </div>
+  <!-- ── Welcome: a starting point, not a dead end (spec page 1) ──────────── -->
+  <app-welcome-panel
+    [userName]="currentUserName()"
+    [unreadMap]="unreadMap()"
+    (openChannel)="openChannelById($event)"
+    (newMessage)="channelSvc.requestNewMessage()"
+    (createChannel)="channelSvc.requestCreateChannel()" />
  } @else {
+
+  <!-- Conversation column + Details share one row, so the panel runs the full height of
+       the page and its header sits level with the channel header (spec page 3). -->
+  <div class="channel-row">
+  <div class="channel-col">
 
   <!-- ── Topbar ─────────────────────────────────────────────────────────── -->
   @if (channel(); as ch) {
     <div class="topbar">
+      <!-- Back to the channel list — phone only; the list is off-screen there (see styles.css). -->
+      <button class="topbar-back" (click)="backToList()" title="Back to channels" aria-label="Back to channels">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="15 18 9 12 15 6"/>
+        </svg>
+      </button>
+
       <!-- Channel type icon — colour-coded by type -->
       <div class="topbar-chan-icon"
            [class.topbar-chan-icon--private]="ch.type === ChannelType.Private"
@@ -32,32 +45,47 @@
         }
       </div>
 
-      <!-- Channel name + topic -->
-      <div class="flex flex-col min-w-0">
+      <!-- Channel name + topic — tapping it opens Details (the only route to members/files on a phone) -->
+      <button type="button" class="topbar-title" (click)="openInfo('about')" title="Channel details">
         <span class="font-semibold text-sm truncate" style="color:var(--text-primary);line-height:1.3">{{ channelTitle() }}</span>
-        @if (ch.topic) {
+        @if (isDirectMessage()) {
+          <!-- A DM is about a person: presence and their local time, so you can see it is 02:00
+               where they are before messaging (spec page 14, note 1). -->
+          <span class="topbar-dm-sub">
+            <span class="presence-dot presence-dot-inline" [class]="'presence-dot presence-dot-inline ' + partnerPresence()"></span>
+            <span>{{ partnerPresenceLabel() }}</span>
+            @if (partnerLocalTime()) {
+              <span>· {{ partnerLocalTime() }} local time</span>
+            }
+          </span>
+        } @else if (ch.topic) {
           <span class="text-xs truncate" style="color:var(--text-secondary);line-height:1.3">{{ ch.topic }}</span>
         } @else if (ch.linkExternalKey) {
           <span class="text-xs chan-link truncate">🔗 Linked to {{ ch.linkExternalKey }}</span>
         }
-      </div>
+      </button>
 
       <div class="topbar-actions">
         <!-- Member count pill -->
-        <button class="conn-pill" (click)="openInfo('members')" title="View members">
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0">
-            <path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/>
-            <path d="M23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75"/>
-          </svg>
-          {{ ch.memberCount }}
+        <!-- Who is here, shown as faces plus a count (spec page 3) — an icon and a number said
+             how many but never who. Falls back to the count alone until members load. -->
+        <button class="member-pill" (click)="openInfo('members')" title="View members"
+                [attr.aria-label]="'View ' + ch.memberCount + ' members'">
+          @if (headerAvatars().length) {
+            <span class="member-faces" aria-hidden="true">
+              @for (u of headerAvatars(); track u.id) {
+                <span class="member-face" [class]="'member-face ' + u.avatarClass">{{ u.name.charAt(0) }}</span>
+              }
+            </span>
+          }
+          <span class="member-count">{{ ch.memberCount }}</span>
         </button>
 
-        <!-- Pinned messages — opens a dialog listing this channel's pins -->
+        <!-- Pinned count — opens Details on its Pinned tab (no separate dialog). -->
         @if (pinnedMessages().length) {
           <button
             class="icon-btn icon-btn-badge"
-            [class.is-active]="pinnedOpen()"
-            (click)="pinnedOpen.set(true)"
+            (click)="openInfo('pinned')"
             title="Pinned messages">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <line x1="12" y1="17" x2="12" y2="22"/><path d="M5 17h14l-1.5-4.5V5a2 2 0 0 0-2-2h-7a2 2 0 0 0-2 2v7.5L5 17z"/>
@@ -66,20 +94,9 @@
           </button>
         }
 
-        <!-- Files & media panel -->
-        <button
-          class="icon-btn"
-          [class.is-active]="filesOpen()"
-          (click)="filesOpen.set(!filesOpen())"
-          title="Files & media">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M21 19V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2z"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/>
-          </svg>
-        </button>
-
         <!-- Search toggle -->
         <button
-          class="icon-btn"
+          class="icon-btn icon-btn-search"
           [class.is-active]="searchMode()"
           (click)="toggleSearch()"
           title="Search messages">
@@ -88,14 +105,16 @@
           </svg>
         </button>
 
-        <!-- Channel info ("…") — opens the About/Members modal -->
+        <!-- Details panel toggle — a split-pane glyph, not "…": this opens a panel beside the
+             conversation, where a kebab promises a menu of actions (spec page 3). -->
         <button
           class="icon-btn"
           [class.is-active]="infoOpen()"
-          (click)="openInfo('about')"
+          (click)="toggleInfo()"
+          [attr.aria-expanded]="infoOpen()"
           title="Channel details">
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor">
-            <circle cx="12" cy="5" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="19" r="1.6"/>
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="4" width="18" height="16" rx="2"/><line x1="15" y1="4" x2="15" y2="20"/>
           </svg>
         </button>
       </div>
@@ -111,6 +130,7 @@
           type="text"
           [value]="searchQuery()"
           (input)="onSearchInput($event)"
+          (keydown)="onSearchKeydown($event)"
           placeholder="Search in {{ channelTitle() }}…"
           class="channel-search-input"
           autofocus />
@@ -119,11 +139,31 @@
             {{ searchResults().length }} result{{ searchResults().length !== 1 ? 's' : '' }}
           </span>
         }
-        <button class="icon-btn" (click)="toggleSearch()" title="Close search">
+        <button class="icon-btn" (click)="toggleSearch()" title="Close search" aria-label="Close search">
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
             <path d="M18 6L6 18M6 6l12 12"/>
           </svg>
         </button>
+      </div>
+
+      <!-- Filter chips (spec page 2, note 2) — narrow without retyping the query. -->
+      <div class="channel-search-filters">
+        <button type="button" class="chip" [class.is-active]="isFilterOn('fromUserId')"
+                (click)="setSearchFilter({ fromUserId: isFilterOn('fromUserId') ? undefined : currentUserId() })">
+          From: {{ isFilterOn('fromUserId') ? 'me' : 'anyone' }}
+        </button>
+        <button type="button" class="chip" [class.is-active]="isFilterOn('hasFile')"
+                (click)="setSearchFilter({ hasFile: isFilterOn('hasFile') ? undefined : true })">
+          Has file
+        </button>
+        <button type="button" class="chip" [class.is-active]="isFilterOn('after')"
+                (click)="setSearchFilter({ after: isFilterOn('after') ? undefined : lastWeekIso() })">
+          Last 7 days
+        </button>
+        @if (hasSearchFilter()) {
+          <button type="button" class="chip" (click)="clearSearchFilters()">Clear filters</button>
+        }
+        <span class="channel-search-scope">in #{{ channelTitle() }}</span>
       </div>
     }
   }
@@ -135,7 +175,16 @@
     <div class="message-area">
 
       @if (loading()) {
-        <div class="flex-1 flex items-center justify-center"><div class="spinner"></div></div>
+        <!-- Bubble shapes alternating sides: a centred spinner gave no sense that a
+             conversation was arriving, and the view jumped when it did. -->
+        <div class="msg-skeleton" aria-busy="true">
+          <span class="sr-only">Loading messages…</span>
+          @for (row of skeletonRows; track row.id) {
+            <div class="msg-skeleton-row" [class.is-me]="row.me" aria-hidden="true">
+              <div class="skeleton msg-skeleton-bubble" [style.width.%]="row.width"></div>
+            </div>
+          }
+        </div>
       } @else {
         <app-message-list
           [messages]="messages()"
@@ -144,6 +193,9 @@
           [currentUserId]="currentUserId()"
           [highlightedId]="highlightedMessageId()"
           [seenAtMs]="seenAtMs()"
+          [lastReadAtMs]="myReadAtMs()"
+          (retrySend)="retrySend($event)"
+          (discardSend)="discardSend($event)"
           [canReact]="canPost()"
           [canModerate]="canModerate()"
           (toggleReaction)="onToggleReaction($event)"
@@ -218,8 +270,9 @@
             <p class="sr-empty">No messages match.</p>
           }
 
-          @for (msg of searchResults(); track msg.id) {
-            <button class="sr-item" (click)="scrollToMessage(msg.id)" type="button">
+          @for (msg of searchResults(); track msg.id; let i = $index) {
+            <button class="sr-item" (click)="scrollToMessage(msg.id)" type="button"
+                    [class.sr-item-cursor]="i === searchCursor()">
               <div class="sr-item-top">
                 <span class="sr-author">{{ authorName(msg.authorId) }}</span>
                 <span class="sr-time">{{ msg.createdAt | date:'MMM d, HH:mm' }}</span>
@@ -254,14 +307,30 @@
         (replyCountChanged)="onReplyCountChanged($event)" />
     }
 
-    <!-- Files & media panel (CF-5) -->
-    @if (filesOpen()) {
-      <app-channel-files-panel
-        [channelId]="channelId"
-        [authors]="authors()"
-        (jumpTo)="jumpToAttachment($event)"
-        (close)="filesOpen.set(false)" />
-    }
+  </div>
+
+  </div>
+
+  <!-- ── Details panel: Members / Files / Pinned / About ─────────────── -->
+  @if (infoOpen() && channel(); as ch) {
+    <app-channel-info-panel
+      [channel]="ch"
+      [channelId]="channelId"
+      [currentUserId]="currentUserId()"
+      [initialTab]="infoTab()"
+      [authors]="authors()"
+      [messages]="messages()"
+      (jumpTo)="jumpToAttachment($event)"
+      (togglePin)="onTogglePin($event)"
+      (close)="infoOpen.set(false)"
+      (memberCountChanged)="onMemberCount($event)"
+      (topicChanged)="onTopicChanged($event)"
+      (left)="onChannelLeft()"
+      (joined)="onChannelJoined()"
+      (visibilityChanged)="onVisibilityChanged($event)"
+      (ownershipTransferred)="onOwnershipTransferred()"
+      (archivedChanged)="onArchivedChanged($event)" />
+  }
 
   </div>
 
@@ -301,56 +370,6 @@
     </div>
   }
 
-  <!-- ── Pinned messages dialog ────────────────────────────────────────────── -->
-  @if (pinnedOpen()) {
-    <div class="fwd-overlay" (click)="pinnedOpen.set(false)">
-      <div class="fwd-dialog" (click)="$event.stopPropagation()">
-        <header class="fwd-header">
-          <span>Pinned messages</span>
-          <button type="button" class="fwd-close" (click)="pinnedOpen.set(false)" aria-label="Close">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
-          </button>
-        </header>
-        <div class="pin-dlg-list">
-          @for (p of pinnedMessages(); track p.id) {
-            <div class="pin-dlg-item">
-              <button type="button" class="pin-dlg-main" (click)="jumpToPinned(p.id)">
-                <div class="pin-dlg-top">
-                  <span class="pin-dlg-author">{{ authorName(p.authorId) }}</span>
-                  <span class="pin-dlg-time">{{ p.createdAt | date:'MMM d, HH:mm' }}</span>
-                </div>
-                <p class="pin-dlg-body">{{ shortPreview(p) }}</p>
-              </button>
-              @if (canPost()) {
-                <button type="button" class="pin-dlg-unpin" (click)="unpinFromBar(p.id)" title="Unpin" aria-label="Unpin">
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
-                </button>
-              }
-            </div>
-          } @empty {
-            <p class="fwd-empty">No pinned messages yet.</p>
-          }
-        </div>
-      </div>
-    </div>
-  }
-
-  <!-- ── Channel info modal ("…") ──────────────────────────────────────────── -->
-  @if (infoOpen() && channel(); as ch) {
-    <app-channel-info-panel
-      [channel]="ch"
-      [channelId]="channelId"
-      [currentUserId]="currentUserId()"
-      [initialTab]="infoTab()"
-      (close)="infoOpen.set(false)"
-      (memberCountChanged)="onMemberCount($event)"
-      (topicChanged)="onTopicChanged($event)"
-      (left)="onChannelLeft()"
-      (joined)="onChannelJoined()"
-      (visibilityChanged)="onVisibilityChanged($event)"
-      (ownershipTransferred)="onOwnershipTransferred()"
-      (archivedChanged)="onArchivedChanged($event)" />
-  }
 
  }
 

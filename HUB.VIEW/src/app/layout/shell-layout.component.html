@@ -1,4 +1,7 @@
-<div class="app-shell">
+<!-- Connection trouble strip — above everything, pushes the shell down rather than covering it. -->
+<app-connection-banner />
+
+<div class="app-shell" [attr.data-pane]="mobilePane()">
 
   <!-- ═══════════════════════════════════════════════════════════════════════
        RAIL — narrow icon strip (3 main tabs)
@@ -18,6 +21,7 @@
         @if (totalUnread() > 0) {
           <span class="rail-badge">{{ totalUnread() > 99 ? '99+' : totalUnread() }}</span>
         }
+        <span class="rail-label">Chats</span>
       </button>
 
       <!-- Notifications -->
@@ -30,25 +34,35 @@
         @if (notification.unreadCount() > 0) {
           <span class="rail-badge">{{ notification.unreadCount() > 99 ? '99+' : notification.unreadCount() }}</span>
         }
+        <span class="rail-label">Activity</span>
       </button>
 
-      <!-- Settings -->
-      <button class="rail-btn" [class.is-active]="activeTab() === 'settings'"
-              (click)="setTab('settings')" title="Settings">
+      <!-- Calendar -->
+      <button class="rail-btn" [class.is-active]="activeTab() === 'calendar'"
+              (click)="setTab('calendar')" title="Calendar">
         <svg class="rail-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-          <circle cx="12" cy="12" r="3"/>
-          <path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/>
+          <rect x="3" y="4" width="18" height="18" rx="2"/>
+          <line x1="16" y1="2" x2="16" y2="6"/>
+          <line x1="8" y1="2" x2="8" y2="6"/>
+          <line x1="3" y1="10" x2="21" y2="10"/>
         </svg>
+        <span class="rail-label">Calendar</span>
       </button>
+
     </div>
 
-    <!-- User avatar at bottom of rail -->
+    <!-- User avatar at bottom of rail — opens the account menu (spec page 10). -->
     <div class="rail-bottom">
       @if (auth.currentUser(); as user) {
-        <div class="rail-user-wrap">
-          <div class="rail-avatar">{{ user.fullName.charAt(0).toUpperCase() }}</div>
+        <button type="button" class="rail-user-wrap" #avatarBtn
+                (click)="toggleAvatarMenu()"
+                aria-haspopup="menu"
+                [attr.aria-expanded]="avatarMenuOpen()"
+                [title]="user.fullName">
+          <span class="rail-avatar">{{ user.fullName.charAt(0).toUpperCase() }}</span>
           <span class="presence-dot presence-dot-sm" [ngClass]="ownStatusDot()"></span>
-        </div>
+          <span class="rail-label">You</span>
+        </button>
       }
     </div>
 
@@ -58,6 +72,16 @@
        SUB-SIDEBAR — context panel for the active tab
        ═════════════════════════════════════════════════════════════════════ -->
   <aside class="sub-sidebar">
+
+    <!-- Paused state (spec page 13, fourth screen): outside the @switch because "notifications
+         are off" is global — burying it in the Settings dialog meant the only clue you had
+         silenced yourself was the silence. -->
+    @if (settings.mutedUntilActive()) {
+      <div class="paused-bar" role="status">
+        <span class="paused-text">Paused until {{ settings.prefs().mutedUntilMs | date:'HH:mm' }}</span>
+        <button type="button" class="paused-resume" (click)="settings.unmute()">Resume</button>
+      </div>
+    }
 
     @switch (activeTab()) {
 
@@ -95,9 +119,39 @@
 
         <div class="sub-scroll">
 
+          <!-- UNREADS — everything with something new, mentions first. Hidden when all read. -->
+          @if (unreadChannels().length) {
+            <div class="sub-section">
+              <div class="section-head"><span class="section-label">Unreads</span></div>
+              @for (ch of unreadChannels(); track ch.id) {
+                <button (click)="navigate(ch)" class="nav-item has-unread"
+                        [class.is-active]="selectedChannelId() === ch.id"
+                        [title]="channelLabel(ch)">
+                  <span class="ch-hash">
+                    @if (ch.type === ChannelType.Dm || ch.type === ChannelType.GroupDm) {
+                      <span class="dm-avatar dm-avatar-xs">{{ channelLabel(ch).charAt(0).toUpperCase() }}</span>
+                    } @else { # }
+                  </span>
+                  <span class="nav-item-text">{{ channelLabel(ch) }}</span>
+                  @if (mentionMap()[ch.id]) {
+                    <span class="nav-mention" title="You were mentioned" aria-label="You were mentioned">&#64;</span>
+                  }
+                  <span class="nav-badge">{{ unreadMap()[ch.id] > 99 ? '99+' : unreadMap()[ch.id] }}</span>
+                </button>
+              }
+            </div>
+          }
+
           <!-- CHANNELS grouped by repository (collapsible) -->
           @if (loadingChannels()) {
-            <div class="sub-loading"><div class="spinner" style="width:14px;height:14px;border-width:1.5px"></div></div>
+            <div class="sub-skeleton" aria-busy="true">
+              <span class="sr-only">Loading channels…</span>
+              @for (i of [1, 2, 3, 4, 5]; track i) {
+                <div class="sub-skeleton-row" aria-hidden="true">
+                  <div class="skeleton" [style.width.%]="60 + (i % 3) * 12"></div>
+                </div>
+              }
+            </div>
           }
 
           @for (group of repoGroups(); track group.repo.repositoryId) {
@@ -146,6 +200,9 @@
                     @if (isTyping(ch.id)) {
                       <span class="typing-hint">typing…</span>
                     } @else {
+                      @if (mentionMap()[ch.id]) {
+                        <span class="nav-mention" title="You were mentioned" aria-label="You were mentioned">&#64;</span>
+                      }
                       @if (unreadMap()[ch.id]; as n) {
                         <span class="nav-badge">{{ n > 99 ? '99+' : n }}</span>
                       }
@@ -194,6 +251,9 @@
                   @if (isTyping(ch.id)) {
                     <span class="typing-hint">typing…</span>
                   } @else {
+                    @if (mentionMap()[ch.id]) {
+                      <span class="nav-mention" title="You were mentioned" aria-label="You were mentioned">&#64;</span>
+                    }
                     @if (unreadMap()[ch.id]; as n) {
                       <span class="nav-badge">{{ n > 99 ? '99+' : n }}</span>
                     }
@@ -248,7 +308,14 @@
 
         <div class="sub-scroll">
           @if (loadingNotifs()) {
-            <div class="sub-loading"><div class="spinner" style="width:14px;height:14px;border-width:1.5px"></div></div>
+            <div class="sub-skeleton" aria-busy="true">
+              <span class="sr-only">Loading activity…</span>
+              @for (i of [1, 2, 3, 4, 5]; track i) {
+                <div class="sub-skeleton-row" aria-hidden="true">
+                  <div class="skeleton" [style.width.%]="60 + (i % 3) * 12"></div>
+                </div>
+              }
+            </div>
           } @else if (notification.notifications().length === 0) {
             <p class="sub-empty" style="margin-top:20px;text-align:center">No notifications.</p>
           } @else {
@@ -265,8 +332,8 @@
                         <span class="notif-where">in {{ where }}</span>
                       }
                     </div>
-                    <p class="notif-preview">{{ n.preview }}</p>
-                    <p class="notif-time">{{ n.createdAt | date:'short' }}</p>
+                    <p class="notif-preview">{{ notifPreview(n) }}</p>
+                    <p class="notif-time">{{ tz.formatInstant(n.createdAt) }}</p>
                   </div>
                 </div>
               }
@@ -275,84 +342,18 @@
         </div>
       }
 
-      <!-- ── SETTINGS TAB ───────────────────────────────────────────────── -->
-      @case ('settings') {
-        <div class="sub-head"><p class="sub-ws-name">Settings</p></div>
+      <!-- ── CALENDAR TAB ───────────────────────────────────────────────── -->
+      @case ('calendar') {
+        <div class="sub-head"><p class="sub-ws-name">Calendar</p></div>
 
+        <!-- Mini-month, Upcoming and the calendar toggles (screen spec page 7). The grid itself
+             is the routed page; this column is how you navigate it. -->
         <div class="sub-scroll">
-          @if (auth.currentUser(); as user) {
-            <div class="settings-profile-card">
-              <div class="settings-avatar-wrap">
-                <div class="settings-avatar">{{ user.fullName.charAt(0).toUpperCase() }}</div>
-                <span class="presence-dot presence-dot-sm" [ngClass]="ownStatusDot()"></span>
-              </div>
-              <div>
-                <p class="settings-name">{{ user.fullName }}</p>
-                <p class="settings-email">{{ user.email }}</p>
-              </div>
-            </div>
-
-            <!-- Custom status (CF-19) -->
-            @if (myCustomStatus(); as cs) {
-              <button type="button" class="custom-status-chip" (click)="customStatusOpen.set(true)" title="Edit status">
-                <span class="custom-status-emoji">{{ cs.emoji || '💬' }}</span>
-                <span class="custom-status-text">{{ cs.text }}</span>
-                <span class="custom-status-clear" (click)="$event.stopPropagation(); clearCustomStatus()" aria-label="Clear status">
-                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
-                </span>
-              </button>
-            } @else {
-              <button type="button" class="custom-status-set" (click)="customStatusOpen.set(true)">
-                <span class="custom-status-emoji">💬</span>
-                <span>Set a status</span>
-              </button>
-            }
-          }
-
-          <!-- Presence status -->
-          <div class="settings-section">
-            <p class="section-label" style="padding:0 10px;margin-bottom:6px">Status</p>
-            @for (opt of statusOptions; track opt.value) {
-              <button class="status-option" [class.is-selected]="settings.status() === opt.value"
-                      (click)="setStatus(opt.value)">
-                <span class="status-dot" [class.presence-online]="opt.dot === 'presence-online'"
-                      [class.presence-away]="opt.dot === 'presence-away'"
-                      [class.presence-dnd]="opt.dot === 'presence-dnd'"></span>
-                <span class="status-option-label">{{ opt.label }}</span>
-                @if (settings.status() === opt.value) {
-                  <svg class="status-check" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>
-                }
-              </button>
-            }
-            @if (settings.status() === 'DoNotDisturb') {
-              <p class="settings-hint">🔕 Notifications are silenced while in Do Not Disturb.</p>
-            }
-          </div>
-
-          <!-- Everything else lives in the settings dialog: this sidebar is a 260px
-               column and settings keep being added, so the full list no longer fits. -->
-          <div class="settings-section">
-            <button type="button" class="settings-more-btn" (click)="settingsDialogOpen.set(true)">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <circle cx="12" cy="12" r="3"/>
-                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9c.14.63.68 1.1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
-              </svg>
-              <span>More settings</span>
-              <svg class="settings-more-caret" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
-            </button>
-          </div>
-
-          <div class="settings-section" style="margin-top:auto">
-            <button (click)="logout()" class="settings-logout-btn">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/>
-              </svg>
-              Sign out
-            </button>
-          </div>
+          <app-calendar-side-panel />
         </div>
       }
 
+      <!-- ── SETTINGS TAB ───────────────────────────────────────────────── -->
     }<!-- /@switch -->
 
   </aside>
@@ -368,21 +369,28 @@
 @if (createDialogOpen() && createChannelRepoId()) {
   <app-create-channel-dialog
     [workspaceId]="createChannelRepoId()"
+    [hubName]="createChannelHubName()"
     (created)="onChannelCreated($event)"
     (close)="createDialogOpen.set(false)" />
 }
 
-<!-- Settings dialog (everything beyond presence + sign-out) -->
-@if (settingsDialogOpen()) {
-  <app-settings-dialog (close)="settingsDialogOpen.set(false)" />
+<!-- Account menu, anchored to the rail avatar (spec page 10). -->
+@if (avatarMenuOpen() && auth.currentUser(); as me) {
+  <app-avatar-menu
+    [userName]="me.fullName"
+    [userEmail]="me.email"
+    [anchorBottom]="avatarAnchorBottom()"
+    [customStatusText]="myCustomStatus()?.text ?? null"
+    [customStatusEmoji]="myCustomStatus()?.emoji ?? ''"
+    (setStatusRequested)="openSettingsOn('status')"
+    (settingsRequested)="openSettingsOn($event)"
+    (signOut)="logout()"
+    (close)="closeAvatarMenu()" />
 }
 
-<!-- Custom status dialog -->
-@if (customStatusOpen() && auth.currentUser(); as me) {
-  <app-custom-status-dialog
-    [userId]="me.id"
-    (saved)="customStatusOpen.set(false)"
-    (close)="customStatusOpen.set(false)" />
+<!-- Settings dialog (everything beyond presence + sign-out) -->
+@if (settingsDialogOpen()) {
+  <app-settings-dialog [initialTab]="settingsTab()" (close)="settingsDialogOpen.set(false)" />
 }
 
 <!-- New group message dialog -->
@@ -396,3 +404,9 @@
 
 <!-- App-wide confirm dialog (rendered on demand by ConfirmDialogService) -->
 <app-confirm-dialog />
+
+<!-- App-wide toasts (bottom centre) -->
+<app-toast-host />
+
+<!-- Full-screen image viewer (spec page 18); covers the shell, so it is mounted at this level. -->
+<app-image-viewer />

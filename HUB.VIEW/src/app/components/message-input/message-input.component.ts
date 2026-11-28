@@ -1,11 +1,15 @@
 import {
-  ChangeDetectionStrategy, Component, computed, effect, ElementRef, inject, input, output, signal, viewChild,
+  ChangeDetectionStrategy, Component, computed, DestroyRef, effect, ElementRef, inject, input, output,
+  signal, viewChild,
 } from '@angular/core';
+import { DOCUMENT } from '@angular/common';
+import { Subscription } from 'rxjs';
 import { AttachmentInput, AttachmentKind, MessageFormat } from '../../models/message.model';
 import { DirectoryUser } from '../../models/directory.model';
 import { PendingAttachment } from '../../models/file.model';
 import { DraftStoreService } from '../../services/draft-store.service';
 import { FileService } from '../../services/file.service';
+import { PresenceService } from '../../services/presence.service';
 import {
   collectMentionIds, filterMentionCandidates, findMentionQuery, MentionQuery, PickedMention,
 } from '../../utils/mention.util';
@@ -51,11 +55,28 @@ export class MessageInputComponent {
 
   private readonly drafts = inject(DraftStoreService);
   private readonly files  = inject(FileService);
+  private readonly presence = inject(PresenceService);
 
   /** Last channel id this composer restored a draft for; guards the restore effect against re-runs. */
   private restoredFor = '';
 
+  private readonly document = inject(DOCUMENT);
+
   constructor() {
+    // Track the network so Send can switch off and the placeholder can say why.
+    const view = this.document.defaultView;
+    if (view) {
+      this.offline.set(view.navigator.onLine === false);
+      const onOnline  = () => this.offline.set(false);
+      const onOffline = () => this.offline.set(true);
+      view.addEventListener('online', onOnline);
+      view.addEventListener('offline', onOffline);
+      inject(DestroyRef).onDestroy(() => {
+        view.removeEventListener('online', onOnline);
+        view.removeEventListener('offline', onOffline);
+      });
+    }
+
     // Restore the draft when the composer switches channels. Only channelId() is read, so this runs
     // on a channel change — not on every keystroke (drafts are saved in onInput/pickMention instead).
     effect(() => {
@@ -65,6 +86,7 @@ export class MessageInputComponent {
       this.body.set(this.drafts.get(id));
       this.codeMode.set(false);
       this.codeLang.set('');
+      this.formatOpen.set(false);
       this.picked.set([]);
       this.mentionQuery.set(null);
       this.limitHit.set(false);
@@ -97,7 +119,13 @@ export class MessageInputComponent {
     input.value = ''; // allow re-picking the same file
     const room = MessageInputComponent.MAX_FILES - this.attachments().length;
     for (const file of picked.slice(0, Math.max(0, room))) {
-      if (file.size > MessageInputComponent.MAX_FILE_BYTES || file.size === 0) continue;
+      // Rejections are shown on a card instead of silently dropped: a file that just vanished
+      // looked like the picker had failed (spec page 16, note 3).
+      if (file.size === 0) { this.addRejected(file, 'Empty file'); continue; }
+      if (file.size > MessageInputComponent.MAX_FILE_BYTES) {
+        this.addRejected(file, `Too large (max ${MessageInputComponent.MAX_FILE_BYTES / 1024 / 1024} MB)`);
+        continue;
+      }
       this.addAndUpload(file);
     }
   }
@@ -107,13 +135,34 @@ export class MessageInputComponent {
     const kind = kindOf(file.type);
     const previewUrl = kind === AttachmentKind.File ? null : URL.createObjectURL(file);
     const localId = crypto.randomUUID();
-    const pending: PendingAttachment = { localId, file, fileId: null, kind, previewUrl, status: 'uploading' };
+    const pending: PendingAttachment = {
+      localId, file, fileId: null, kind, previewUrl, status: 'uploading', progress: 0,
+    };
     this.attachments.update(list => [...list, pending]);
 
-    this.files.upload(file, this.workspaceId(), this.channelId()).subscribe({
-      next: fileId => this.patchAttachment(localId, { fileId, status: 'done' }),
-      error: () => this.patchAttachment(localId, { status: 'error' }),
-    });
+    const sub = this.files
+      .upload(file, this.workspaceId(), this.channelId(), p => this.patchAttachment(localId, { progress: p }))
+      .subscribe({
+        next: fileId => { this.uploads.delete(localId); this.patchAttachment(localId, { fileId, status: 'done' }); },
+        error: (e: Error) => {
+          this.uploads.delete(localId);
+          // A cancel unsubscribes, which errors the stream; the card is already gone by then.
+          if (e.message === 'Upload cancelled') return;
+          this.patchAttachment(localId, { status: 'error', error: 'Upload failed' });
+        },
+      });
+    this.uploads.set(localId, sub);
+  }
+
+  /** In-flight uploads by attachment id, so removing a card aborts its request. */
+  private readonly uploads = new Map<string, Subscription>();
+
+  /** Adds a card for a file that was rejected before any upload started. */
+  private addRejected(file: File, reason: string): void {
+    this.attachments.update(list => [...list, {
+      localId: crypto.randomUUID(), file, fileId: null, kind: kindOf(file.type),
+      previewUrl: null, status: 'error' as const, error: reason,
+    }]);
   }
 
   private patchAttachment(localId: string, patch: Partial<PendingAttachment>): void {
@@ -124,7 +173,37 @@ export class MessageInputComponent {
   protected removeAttachment(localId: string): void {
     const found = this.attachments().find(a => a.localId === localId);
     if (found?.previewUrl) URL.revokeObjectURL(found.previewUrl);
+    // Stop the bytes going up for a card the user just cancelled.
+    this.uploads.get(localId)?.unsubscribe();
+    this.uploads.delete(localId);
     this.attachments.update(list => list.filter(a => a.localId !== localId));
+  }
+
+  /**
+   * Presence-dot modifier class for a user in the @mention list, so the typist can see who is
+   * actually around before pinging them.
+   * @param userId The user to look up.
+   * @returns A `presence-*` class name.
+   */
+  protected presenceDot(userId: string): string {
+    switch (this.presence.getStatus(userId)) {
+      case 'Online':       return 'presence-online';
+      case 'Away':         return 'presence-away';
+      case 'DoNotDisturb': return 'presence-dnd';
+      default:             return 'presence-offline';
+    }
+  }
+
+  /**
+   * Human file size for an attachment card.
+   * @param bytes Size in bytes.
+   * @returns e.g. "248 KB" or "1.4 MB".
+   */
+  protected fileSize(bytes: number): string {
+    if (bytes < 1024) return `${bytes} B`;
+    const kb = bytes / 1024;
+    if (kb < 1024) return `${Math.round(kb)} KB`;
+    return `${(kb / 1024).toFixed(1)} MB`;
   }
 
   /** Opens the hidden file input. */
@@ -154,6 +233,11 @@ export class MessageInputComponent {
   /** True when the composer is in fenced code-block mode (monospace, Enter = newline). */
   protected readonly codeMode = signal(false);
   protected readonly codeLang = signal('');
+  /**
+   * True while the B/I/S formatting bar is shown. Collapsed by default behind the "Aa" button:
+   * the bar was permanently on screen but rarely used.
+   */
+  protected readonly formatOpen = signal(false);
   /** True when the last input was trimmed to {@link MAX_LEN}; drives the inline limit notice. */
   protected readonly limitHit = signal(false);
 
@@ -170,10 +254,23 @@ export class MessageInputComponent {
     return q ? filterMentionCandidates(this.mentionCandidates(), q.query) : [];
   });
 
-  /** Can send: text or a finished attachment, and nothing still uploading (CF-5). */
+  /**
+   * True while the browser reports no network. Composing stays enabled — the message is queued and
+   * goes out on reconnect (spec page 17, note 6) — but Send is off so nothing looks sent that is not.
+   */
+  protected readonly offline = signal(false);
+
+  /** Can send: text or a finished attachment, nothing still uploading (CF-5), and a network. */
   protected readonly canSend   = computed(() =>
-    !this.uploading() &&
+    !this.uploading() && !this.offline() &&
     (this.body().trim().length > 0 || this.attachments().some(a => a.status === 'done')));
+
+  /** Placeholder for the message box — says plainly when sending is on hold. */
+  protected readonly placeholder = computed(() => {
+    if (this.codeMode()) return 'Type your code…';
+    if (this.offline())  return 'You are offline — messages will send when the connection is back';
+    return `Message #${this.channelName()}`;
+  });
   /** Characters remaining before the limit (may be 0; never negative in practice). */
   protected readonly remaining = computed(() => this.MAX_LEN - this.body().length);
 
@@ -183,6 +280,7 @@ export class MessageInputComponent {
     let value = el.value;
     if (!this.codeMode() && value === '```') {
       this.codeMode.set(true);
+      this.formatOpen.set(true);
       this.body.set('');
       this.limitHit.set(false);
       return;
@@ -238,6 +336,14 @@ export class MessageInputComponent {
     }
     if (event.key === 'Escape' && this.mentionQuery()) { this.mentionQuery.set(null); return; }
 
+    // Formatting shortcuts (spec page 16, note 4). They work whether or not the Aa bar is open.
+    if ((event.ctrlKey || event.metaKey) && !this.codeMode()) {
+      const key = event.key.toLowerCase();
+      if (key === 'b')                  { event.preventDefault(); this.bold();   return; }
+      if (key === 'i')                  { event.preventDefault(); this.italic(); return; }
+      if (key === 'x' && event.shiftKey) { event.preventDefault(); this.strike(); return; }
+    }
+
     const send = event.key === 'Enter'
       && (this.codeMode() ? (event.ctrlKey || event.metaKey) : !event.shiftKey);
     if (send) {
@@ -250,6 +356,12 @@ export class MessageInputComponent {
       this.codeLang.set('');
     }
     this.typing.emit();
+  }
+
+  /** Shows or hides the formatting bar, returning focus to the message box. */
+  protected toggleFormatBar(): void {
+    this.formatOpen.update(v => !v);
+    setTimeout(() => this.ta()?.nativeElement.focus());
   }
 
   /** Toggles code-block mode from the toolbar. */

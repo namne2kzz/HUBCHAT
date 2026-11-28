@@ -1,35 +1,51 @@
 import {
-  ChangeDetectionStrategy, Component, DestroyRef, HostListener, inject, input, OnInit, output, signal,
+  AfterViewInit, ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef,
+  HostListener, inject, input, OnInit, output, signal, viewChild,
 } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ChannelService } from '../../services/channel.service';
+import { MessageService } from '../../services/message.service';
 import { ConfirmDialogService } from '../../services/confirm-dialog.service';
-import { ChannelDto, ChannelMemberRole, ChannelType } from '../../models/channel.model';
+import { ChannelDto, ChannelMemberRole, ChannelNotificationLevel, ChannelType } from '../../models/channel.model';
 import { ChannelMembersPanelComponent } from '../channel-members-panel/channel-members-panel.component';
+import { ChannelFilesPanelComponent } from '../channel-files-panel/channel-files-panel.component';
+import { ChannelNotificationsSheetComponent } from '../channel-notifications-sheet/channel-notifications-sheet.component';
+import { DirectoryUser } from '../../models/directory.model';
+import { DirectoryService } from '../../services/directory.service';
+import { MessageDto } from '../../models/message.model';
+import { extractSharedLinks } from '../../utils/link-extract.util';
 
-type InfoTab = 'about' | 'members' | 'settings';
+type InfoTab = 'about' | 'members' | 'files' | 'pinned' | 'settings';
 
 /**
- * Channel "…" modal — a centered dialog with tabs (Slack-style).
- * Tab 1 (About): topic (editable), created date, channel id, leave.
- * Tab 2 (Members): reuses {@link ChannelMembersPanelComponent} for add/remove.
- * Designed as a tab container so Files/Pins/Settings can be added later without a rewrite.
+ * Channel Details — one panel holding everything about a channel (screen spec page 3, note 1):
+ * Members, Files & media, Pinned and About, plus Settings for an owner.
+ *
+ * Files and Pinned used to be separate panels opened from their own topbar buttons, which meant
+ * three different ways to reach channel information. They are tabs here instead, so the topbar
+ * keeps only Search.
  */
 @Component({
   selector: 'app-channel-info-panel',
   standalone: true,
-  imports: [DatePipe, ChannelMembersPanelComponent],
+  imports: [DatePipe, ChannelMembersPanelComponent, ChannelFilesPanelComponent, ChannelNotificationsSheetComponent],
   templateUrl: './channel-info-panel.component.html',
   styleUrl: './channel-info-panel.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class ChannelInfoPanelComponent implements OnInit {
+export class ChannelInfoPanelComponent implements OnInit, AfterViewInit {
   private readonly channelSvc = inject(ChannelService);
+  private readonly messageSvc = inject(MessageService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly directory = inject(DirectoryService);
   private readonly confirmDialog = inject(ConfirmDialogService);
 
   readonly channel       = input.required<ChannelDto>();
+  /** Author id → profile, for "shared by" names in the Files tab (supplied by the page). */
+  readonly authors       = input<Record<string, DirectoryUser>>({});
+  /** The channel's loaded messages, which the Links tab reads URLs out of. */
+  readonly messages      = input<MessageDto[]>([]);
   readonly channelId     = input.required<string>();
   readonly currentUserId = input.required<string>();
   readonly initialTab    = input<InfoTab>('about');
@@ -48,6 +64,10 @@ export class ChannelInfoPanelComponent implements OnInit {
   readonly ownershipTransferred = output<string>();
   /** Emitted after archive/reopen so the parent can refresh its channel copy. */
   readonly archivedChanged = output<boolean>();
+  /** Emitted with a message id when the viewer picks a file, link or pin — the page scrolls to it. */
+  readonly jumpTo = output<string>();
+  /** Emitted with { messageId, pin } when the viewer unpins from the Pinned tab. */
+  readonly togglePin = output<{ messageId: string; pin: boolean }>();
 
   /** True while a visibility change is in flight. */
   protected readonly changingVisibility = signal(false);
@@ -66,8 +86,161 @@ export class ChannelInfoPanelComponent implements OnInit {
   protected readonly savingTopic  = signal(false);
   protected readonly copied       = signal(false);
 
+  // ── Per-channel notification override (spec page 18) ──────────────────────
+  /** Whether the notification sheet is open. */
+  protected readonly notifSheetOpen = signal(false);
+  /** The viewer's level for this channel; Default follows their global setting. */
+  protected readonly myNotificationLevel = signal(ChannelNotificationLevel.Default);
+  /** Whether the viewer has muted this channel. */
+  protected readonly myMuted = signal(false);
+
+  /** The current level as a word, for the row in About. */
+  protected notificationLevelLabel(): string {
+    if (this.myMuted()) return 'Muted';
+    switch (this.myNotificationLevel()) {
+      case ChannelNotificationLevel.AllMessages:    return 'All new messages';
+      case ChannelNotificationLevel.MentionsAndDms: return 'Mentions & DMs';
+      case ChannelNotificationLevel.MentionsOnly:   return 'Mentions only';
+      case ChannelNotificationLevel.Nothing:        return 'Nothing';
+      default:                                      return 'Use default';
+    }
+  }
+
+  /**
+   * Keeps the row in step after the sheet saves.
+   * @param e The level and mute flag that were saved.
+   */
+  protected onNotificationsSaved(e: { level: ChannelNotificationLevel; muted: boolean }): void {
+    this.myNotificationLevel.set(e.level);
+    this.myMuted.set(e.muted);
+  }
+
+  /** Pinned messages in this channel, loaded when the Pinned tab is first opened. */
+  protected readonly pinned = signal<MessageDto[]>([]);
+  protected readonly pinnedLoading = signal(false);
+  private pinnedLoaded = false;
+
+  /** Display name of whoever created the channel; null until resolved, or when unknown. */
+  protected readonly creatorName = signal<string | null>(null);
+
   ngOnInit(): void {
     this.tab.set(this.initialTab());
+    if (this.initialTab() === 'pinned') this.loadPinned();
+
+    // "Created July 9, 2026" says when but not by whom. The id comes from the channel; the name
+    // lives in Directory, which memoises so reopening the panel costs no request.
+    this.directory.getUserOrNull(this.channel().createdBy ?? null)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: u => this.creatorName.set(u?.name ?? null),
+        // A missing name is not worth an error state; the date alone still reads fine.
+        error: () => this.creatorName.set(null),
+      });
+
+    // The About row has to say the real level, not "Use default" for everyone.
+    this.channelSvc.listMembers(this.channelId())
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: members => {
+          const me = members.find(m => m.userId === this.currentUserId());
+          if (!me) return;
+          this.myNotificationLevel.set(me.notificationLevel ?? ChannelNotificationLevel.Default);
+          this.myMuted.set(me.muted);
+        },
+        error: () => { /* the row falls back to "Use default", which is the server default anyway */ },
+      });
+  }
+
+  /**
+   * Switches tab, loading the pinned list the first time it is needed.
+   * @param t The tab to show.
+   */
+  protected selectTab(t: InfoTab): void {
+    this.tab.set(t);
+    if (t === 'pinned') this.loadPinned();
+  }
+
+  // ── Tab strip scrolling ──────────────────────────────────────────────────
+  /** The scrollable tab strip. */
+  private readonly tabStrip = viewChild<ElementRef<HTMLElement>>('tabStrip');
+
+  /** True when the tabs do not all fit, so the arrows are worth showing. */
+  protected readonly tabsOverflow = signal(false);
+  /** True when the strip is scrolled fully left. */
+  protected readonly tabsAtStart = signal(true);
+  /** True when the strip is scrolled fully right. */
+  protected readonly tabsAtEnd = signal(false);
+
+  /**
+   * Scrolls the tab strip by roughly two tabs.
+   * @param direction -1 for left, 1 for right.
+   */
+  protected scrollTabs(direction: -1 | 1): void {
+    const el = this.tabStrip()?.nativeElement;
+    if (!el) return;
+    el.scrollBy({ left: direction * Math.max(120, el.clientWidth * 0.6), behavior: 'smooth' });
+  }
+
+  /** Recomputes which arrows apply after the strip scrolls or resizes. */
+  protected onTabScroll(): void {
+    const el = this.tabStrip()?.nativeElement;
+    if (!el) return;
+    // 1px of slack: fractional layout widths otherwise leave an arrow enabled at the end.
+    const max = el.scrollWidth - el.clientWidth;
+    this.tabsOverflow.set(max > 1);
+    this.tabsAtStart.set(el.scrollLeft <= 1);
+    this.tabsAtEnd.set(el.scrollLeft >= max - 1);
+  }
+
+  ngAfterViewInit(): void {
+    this.onTabScroll();
+    // The panel can be resized with the window; the arrows follow.
+    const ro = new ResizeObserver(() => this.onTabScroll());
+    const el = this.tabStrip()?.nativeElement;
+    if (el) ro.observe(el);
+    this.destroyRef.onDestroy(() => ro.disconnect());
+  }
+
+  /** Fetches the channel's pinned messages once per open. */
+  private loadPinned(): void {
+    if (this.pinnedLoaded) return;
+    this.pinnedLoaded = true;
+    this.pinnedLoading.set(true);
+    this.messageSvc.listPinned(this.channelId())
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: items => { this.pinned.set(items); this.pinnedLoading.set(false); },
+        error: () => this.pinnedLoading.set(false),
+      });
+  }
+
+  /**
+   * Unpins a message from the Pinned tab and drops its row.
+   * @param messageId Message to unpin.
+   */
+  protected unpin(messageId: string): void {
+    this.pinned.update(list => list.filter(m => m.id !== messageId));
+    this.togglePin.emit({ messageId, pin: false });
+  }
+
+  /** Jumps to a message and closes the panel, so the timeline is actually visible. */
+  protected goTo(messageId: string): void {
+    this.jumpTo.emit(messageId);
+    this.close.emit();
+  }
+
+  /** Links shared in this channel, newest first (read from the loaded messages). */
+  protected readonly links = computed(() => extractSharedLinks(this.messages()));
+
+  /** Display name for an author id. @param id Author id. @returns Their name, or a short fallback. */
+  protected authorName(id: string): string {
+    return this.authors()[id]?.name ?? `User ${id.slice(0, 8)}`;
+  }
+
+  /** A short preview of a message body for a pinned row. @param m The message. */
+  protected preview(m: MessageDto): string {
+    if (m.isDeleted) return 'Deleted message';
+    return m.body.length > 90 ? m.body.slice(0, 90) + '…' : m.body;
   }
 
   /** True for DM/GroupDm channels — hides topic editing + leave. */

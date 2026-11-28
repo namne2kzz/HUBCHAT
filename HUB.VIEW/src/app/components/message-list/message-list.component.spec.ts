@@ -623,7 +623,9 @@ describe('MessageListComponent', () => {
   // DM "Seen" receipt (CF-15): under the last own message at/before the other participant's read point.
   describe('read receipt', () => {
     const at = (min: number) => new Date(BASE.getTime() + min * 60_000).toISOString();
-    const seen = () => Array.from(fixture.nativeElement.querySelectorAll('.bub-seen')) as HTMLElement[];
+    // .bub-status now carries Seen / Sending / Not sent; "Seen" is the one with no state modifier.
+    const seen = () => (Array.from(fixture.nativeElement.querySelectorAll('.bub-status')) as HTMLElement[])
+      .filter(el => el.textContent?.trim() === 'Seen');
 
     it('shows no "Seen" when seenAtMs is 0 (non-DM or never read)', () => {
       fixture.componentRef.setInput('seenAtMs', 0);
@@ -648,6 +650,101 @@ describe('MessageListComponent', () => {
       fixture.componentRef.setInput('seenAtMs', BASE.getTime() + 10 * 60_000);
       rowsFor([{ ...msg(ALICE, 0), id: 'a1', createdAt: at(1) }], ME);
       expect(seen().length).toBe(0);
+    });
+  });
+
+  /**
+   * The unread divider and the "N new" button both hang off one index: the first message from
+   * someone else past the viewer's read point. Getting it wrong either hides the divider when there
+   * is unread history, or parks it over messages the user has already read.
+   */
+  describe('unread divider and new count', () => {
+    const at = (min: number) => new Date(BASE.getTime() + min * 60_000).toISOString();
+    const divider = () => fixture.nativeElement.querySelector('.bubble-new-sep');
+    const newBtn = () => fixture.nativeElement.querySelector('.scroll-bottom-fab-new') as HTMLElement | null;
+
+    it('shows no divider when lastReadAtMs is 0 (never read)', () => {
+      fixture.componentRef.setInput('lastReadAtMs', 0);
+      rowsFor([{ ...msg(ALICE, 0), id: 'a1', createdAt: at(1) }]);
+      expect(divider()).toBeNull();
+    });
+
+    it('marks the first message from someone else past the read point', () => {
+      fixture.componentRef.setInput('lastReadAtMs', BASE.getTime() + 1.5 * 60_000);
+      const rows = rowsFor([
+        { ...msg(ALICE, 0), id: 'a1', createdAt: at(1) },  // read
+        { ...msg(ALICE, 0), id: 'a2', createdAt: at(2) },  // first unread
+        { ...msg(ALICE, 0), id: 'a3', createdAt: at(3) },
+      ]);
+      expect(rows.map(r => r.isFirstUnread)).toEqual([false, true, false]);
+    });
+
+    it("ignores the viewer's own messages when placing the divider", () => {
+      fixture.componentRef.setInput('lastReadAtMs', BASE.getTime() + 1.5 * 60_000);
+      const rows = rowsFor([
+        { ...msg(ALICE, 0), id: 'a1', createdAt: at(1) },
+        { ...msg(ME, 0), id: 'm1', createdAt: at(2) },     // mine — never "unread"
+        { ...msg(ALICE, 0), id: 'a2', createdAt: at(3) },
+      ]);
+      expect(rows.find(r => r.isFirstUnread)?.msg.id).toBe('a2');
+    });
+
+    it('suppresses the divider when the unread run starts at the first loaded message', () => {
+      // Everything loaded is unread: a divider pinned to the top of the history is noise.
+      fixture.componentRef.setInput('lastReadAtMs', BASE.getTime());
+      rowsFor([{ ...msg(ALICE, 0), id: 'a1', createdAt: at(1) }]);
+      expect(divider()).toBeNull();
+      expect(newBtn()).toBeNull();
+    });
+
+    it('counts every message from the first unread one onward', () => {
+      fixture.componentRef.setInput('lastReadAtMs', BASE.getTime() + 1.5 * 60_000);
+      rowsFor([
+        { ...msg(ALICE, 0), id: 'a1', createdAt: at(1) },
+        { ...msg(ALICE, 0), id: 'a2', createdAt: at(2) },
+        { ...msg(ME, 0), id: 'm1', createdAt: at(3) },
+        { ...msg(ALICE, 0), id: 'a3', createdAt: at(4) },
+      ]);
+      // a2, m1, a3 — the run below the fold, not only the ones from other people.
+      expect(component['newCount']()).toBe(3);
+    });
+  });
+
+  /**
+   * A message that has not reached the server yet must be visibly different and must not offer
+   * actions that need a server id.
+   */
+  describe('send state', () => {
+    const at = (min: number) => new Date(BASE.getTime() + min * 60_000).toISOString();
+
+    it('marks a pending message as sending and refuses edit/delete on it', () => {
+      const rows = rowsFor([
+        { ...msg(ME, 0), id: 'pending-1', createdAt: at(0), sendState: 'sending' } as MessageDto,
+      ]);
+      expect(rows[0].sendState).toBe('sending');
+      expect(rows[0].canEdit).toBeFalse();
+      expect(rows[0].canDelete).toBeFalse();
+      expect(fixture.nativeElement.querySelector('.bub-status')?.textContent).toContain('Sending');
+    });
+
+    it('offers Retry and Discard on a failed message', () => {
+      rowsFor([
+        { ...msg(ME, 0), id: 'pending-2', createdAt: at(0), sendState: 'failed' } as MessageDto,
+      ]);
+      const actions = Array.from(
+        fixture.nativeElement.querySelectorAll('.bub-status-action'),
+      ) as HTMLElement[];
+      expect(actions.map(a => a.textContent?.trim())).toEqual(['Retry', 'Discard']);
+
+      const emitted: string[] = [];
+      component.retrySend.subscribe(id => emitted.push(id));
+      actions[0].click();
+      expect(emitted).toEqual(['pending-2']);
+    });
+
+    it('leaves server messages without a send state', () => {
+      const rows = rowsFor([{ ...msg(ME, 0), id: 'm1', createdAt: at(0) }]);
+      expect(rows[0].sendState).toBeNull();
     });
   });
 });

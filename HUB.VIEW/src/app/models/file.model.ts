@@ -35,4 +35,8 @@ export interface PendingAttachment {
   /** Object URL for an image/video preview; null for other files. */
   previewUrl: string | null;
   status: 'uploading' | 'done' | 'error';
+  /** Upload progress 0–100 while `status` is 'uploading'. */
+  progress?: number;
+  /** Why the attachment was rejected or failed, shown on the card. */
+  error?: string;
 }

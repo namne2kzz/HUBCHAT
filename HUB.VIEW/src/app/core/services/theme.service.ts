@@ -4,6 +4,28 @@ import { StorageKeys } from '../constants/storage-keys.constant';
 
 export type Theme = 'light' | 'dark';
 
+/** What the user picked. 'system' tracks the OS and re-resolves when the OS flips. */
+export type ThemeChoice = Theme | 'system';
+
+/**
+ * The accent hue, chosen independently of light/dark. Each is a palette in
+ * `styles/theme.css` under `html[data-accent]`; the surfaces still come from the theme.
+ */
+export type Accent = 'orange' | 'blue' | 'violet' | 'green' | 'rose';
+
+/** Accent options, in the order the Appearance pane lists them. */
+export const ACCENTS: ReadonlyArray<{ value: Accent; label: string; swatch: string }> = [
+  // The swatch is the light-mode solid, so the chip looks the same in either theme.
+  { value: 'orange', label: 'Orange', swatch: '#FF6A1A' },
+  { value: 'blue',   label: 'Blue',   swatch: '#1D4ED8' },
+  { value: 'violet', label: 'Violet', swatch: '#6D28D9' },
+  { value: 'green',  label: 'Green',  swatch: '#15803D' },
+  { value: 'rose',   label: 'Rose',   swatch: '#BE123C' },
+];
+
+/** NHub's own brand hue — no `data-accent` attribute is set for it. */
+const DEFAULT_ACCENT: Accent = 'orange';
+
 /**
  * Manages the app theme.
  *
@@ -15,18 +37,53 @@ export type Theme = 'light' | 'dark';
 export class ThemeService {
   private readonly storage = new StorageService();
 
-  /** Current theme. Read it in templates/components instead of touching the DOM. */
-  readonly theme = signal<Theme>(this.resolveInitialTheme());
+  /** The theme actually in effect. Read it in templates/components instead of touching the DOM. */
+  readonly theme = signal<Theme>('light');
+
+  /** What the user chose — 'system' included, so the Appearance cards can show it selected. */
+  readonly choice = signal<ThemeChoice>(this.loadChoice());
+
+  /** The selected accent hue. Persisted separately from light/dark, so the two combine freely. */
+  readonly accent = signal<Accent>(this.loadAccent());
+
+  /** The options the Appearance pane renders. */
+  readonly accents = ACCENTS;
+
+  private readonly darkQuery = window.matchMedia?.('(prefers-color-scheme: dark)');
 
   constructor() {
+    this.theme.set(this.resolve(this.choice()));
+    this.applyTheme(this.theme());
+    this.applyAccent(this.accent());
+
+    // Follow the OS while the choice is 'system' — a laptop that flips at sunset should flip here too.
+    this.darkQuery?.addEventListener('change', () => {
+      if (this.choice() === 'system') {
+        this.theme.set(this.resolve('system'));
+        this.applyTheme(this.theme());
+      }
+    });
+  }
+
+  /**
+   * Applies a theme choice and persists it.
+   * @param choice 'light', 'dark', or 'system' to follow the OS.
+   */
+  set(choice: ThemeChoice): void {
+    this.choice.set(choice);
+    this.storage.set(StorageKeys.theme, choice);
+    this.theme.set(this.resolve(choice));
     this.applyTheme(this.theme());
   }
 
-  /** Switches to an explicit theme and persists the choice. */
-  set(theme: Theme): void {
-    this.theme.set(theme);
-    this.storage.set(StorageKeys.theme, theme);
-    this.applyTheme(theme);
+  /**
+   * Applies an accent hue and persists it.
+   * @param accent The hue to use.
+   */
+  setAccent(accent: Accent): void {
+    this.accent.set(accent);
+    this.storage.set(StorageKeys.accent, accent);
+    this.applyAccent(accent);
   }
 
   /** Toggles between light and dark theme. */
@@ -34,11 +91,33 @@ export class ThemeService {
     this.set(this.theme() === 'dark' ? 'light' : 'dark');
   }
 
-  /** Stored choice wins; otherwise follow the OS preference; otherwise light. */
-  private resolveInitialTheme(): Theme {
-    const stored = this.storage.get<Theme>(StorageKeys.theme);
-    if (stored === 'light' || stored === 'dark') return stored;
-    return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  /** Resolves a choice to the theme to actually render. @param choice The user's choice. */
+  private resolve(choice: ThemeChoice): Theme {
+    if (choice === 'light' || choice === 'dark') return choice;
+    return this.darkQuery?.matches ? 'dark' : 'light';
+  }
+
+  /** The stored choice; defaults to following the OS. */
+  private loadChoice(): ThemeChoice {
+    const stored = this.storage.get<ThemeChoice>(StorageKeys.theme);
+    if (stored === 'light' || stored === 'dark' || stored === 'system') return stored;
+    return 'system';
+  }
+
+  /** The stored accent; anything unrecognised falls back to the brand hue. */
+  private loadAccent(): Accent {
+    const stored = this.storage.get<Accent>(StorageKeys.accent);
+    return ACCENTS.some(a => a.value === stored) ? stored! : DEFAULT_ACCENT;
+  }
+
+  /**
+   * Puts the accent on <html>. The default carries no attribute at all, so the brand
+   * palette in theme.css stays in charge and no override has to re-declare it.
+   */
+  private applyAccent(accent: Accent): void {
+    const root = document.documentElement;
+    if (accent === DEFAULT_ACCENT) root.removeAttribute('data-accent');
+    else root.setAttribute('data-accent', accent);
   }
 
   private applyTheme(theme: Theme): void {

@@ -14,7 +14,7 @@ describe('NotificationService', () => {
 
   const notif = (id: string, isRead = false): NotificationDto => ({
     id, type: NotificationType.Mention, sourceId: 'm1', channelId: 'c1', byUserId: 'u2',
-    preview: 'hi @you', isRead, createdAt: '2026-10-08T10:00:00Z',
+    preview: 'hi @you', isRead, createdAt: '2026-10-08T10:00:00Z', occursAtUtc: null,
   });
 
   beforeEach(() => {

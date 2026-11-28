@@ -62,7 +62,7 @@ services:
       timeout: 10s
       retries: 5
 
-  # pgAdmin — web UI to manage the HUB Postgres (hub_chat / hub_notif / hub_media).
+  # pgAdmin — web UI to manage the HUB Postgres (hub_chat / hub_notif / hub_media / hub_calendar).
   # Open http://localhost:5480, log in with the email/password below, then add a
   # server with host "postgres", port 5432, user/password from POSTGRES_* in .env.
   pgadmin:
@@ -206,6 +206,25 @@ services:
       minio: { condition: service_healthy }
     expose: ["8080"]
 
+  calendar:
+    container_name: hub-calendar
+    build:
+      context: .
+      dockerfile: src/Services/Calendar/HUB.Calendar.WebApi/Dockerfile
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      Jwt__Secret: ${JWT_SECRET}
+      Jwt__Issuer: ${JWT_ISSUER}
+      Jwt__Audience: ${JWT_AUDIENCE}
+      ConnectionStrings__CalendarDb: "Host=postgres;Port=5432;Database=hub_calendar;Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}"
+      RabbitMq__Host: ${RABBITMQ_HOST}
+      RabbitMq__User: ${RABBITMQ_USER}
+      RabbitMq__Password: ${RABBITMQ_PASSWORD}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT}
+    depends_on:
+      postgres: { condition: service_healthy }
+    expose: ["8080"]
+
   gateway:
     container_name: hub-gateway
     build:
@@ -218,7 +237,7 @@ services:
       Jwt__Audience: ${JWT_AUDIENCE}
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT}
     ports: ["8080:8080"] # single public entry point
-    depends_on: [dashboard-gateway, chat, realtime, notification, media]
+    depends_on: [dashboard-gateway, chat, realtime, notification, media, calendar]
 
   hub-view:
     container_name: hub-view

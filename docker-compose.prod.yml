@@ -206,6 +206,31 @@ services:
     restart: unless-stopped
     networks: [default, hub-net]
 
+  calendar:
+    container_name: hub-calendar
+    image: ghcr.io/${GHCR_OWNER}/hub-calendar:${HUB_TAG:-latest}
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      Jwt__Secret:   ${JWT_SECRET}
+      Jwt__Issuer:   ${JWT_ISSUER:-dashboard-api}
+      Jwt__Audience: ${JWT_AUDIENCE:-dashboard-spa}
+      ConnectionStrings__CalendarDb: "Host=postgres;Port=5432;Database=hub_calendar;Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}"
+      RabbitMq__Host:     ${RABBITMQ_HOST:-rabbitmq}
+      RabbitMq__User:     ${RABBITMQ_USER}
+      RabbitMq__Password: ${RABBITMQ_PASSWORD}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://otel-collector:4317}
+    depends_on:
+      postgres: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 40s
+    expose: ["8080"]
+    restart: unless-stopped
+    networks: [default, hub-net]
+
   gateway:
     container_name: hub-gateway
     image: ghcr.io/${GHCR_OWNER}/hub-gateway:${HUB_TAG:-latest}
@@ -217,7 +242,7 @@ services:
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://otel-collector:4317}
     # HUB's only public entry point. CD probes /health here after a deploy.
     ports: ["${GATEWAY_PORT:-8080}:8080"]
-    depends_on: [dashboard-gateway, chat, realtime, notification, media]
+    depends_on: [dashboard-gateway, chat, realtime, notification, media, calendar]
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://localhost:8080/health || exit 1"]
       interval: 15s

@@ -1,1 +1,79 @@
 :host { display: block; height: 100%; }
+
+/* ── Activity header + filters (spec page 6) ──────────────────────────────── */
+/* Column: a fixed header bar over a scrolling body, like the chat page. */
+.page-col { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.page-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 1.5rem; }
+
+/* 54px to match .topbar and .sub-head — the three columns' headers must line up. */
+.activity-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  height: 54px;
+  padding: 0 1.5rem;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-surface);
+  flex-shrink: 0;
+}
+/* The title and its count sit on one line inside a 54px bar. */
+.activity-head-text { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.activity-head-text .page-sub { margin: 0; }
+.activity-mark-all { flex-shrink: 0; }
+
+.activity-filters {
+  display: flex; flex-wrap: wrap; gap: 6px;
+  margin-bottom: 16px;
+}
+
+/* ── Time buckets ─────────────────────────────────────────────────────────── */
+.activity-group { margin-bottom: 18px; }
+.activity-group-label {
+  margin: 0 0 6px 2px;
+  font-size: 0.7rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+/* ── Rows ─────────────────────────────────────────────────────────────────── */
+.notif-row {
+  display: flex; align-items: center; gap: 4px;
+  border-radius: 10px;
+  &:hover { background: var(--bg-hover); }
+}
+.notif-main {
+  flex: 1; min-width: 0;
+  display: flex; align-items: flex-start; gap: 10px;
+  padding: 10px 12px; text-align: left;
+  background: transparent; border: none; cursor: pointer; font: inherit;
+}
+/* Always rendered so the text never shifts when a row is read. */
+.notif-dot {
+  flex-shrink: 0; margin-top: 6px;
+  width: 7px; height: 7px; border-radius: 999px;
+  background: transparent;
+}
+.notif-dot-on { background: var(--accent); }
+
+.notif-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.notif-kind {
+  font-size: 0.68rem; font-weight: 700; letter-spacing: 0.03em; text-transform: uppercase;
+  color: var(--text-muted);
+}
+.notif-preview { font-size: 0.86rem; color: var(--text-primary); }
+.notif-time { font-size: 0.72rem; color: var(--text-muted); }
+
+/* Bold, not just coloured — unread must survive a greyscale screen. */
+.notif-row.is-unread .notif-preview { font-weight: 700; }
+
+.notif-actions { display: flex; align-items: center; gap: 4px; flex-shrink: 0; padding-right: 8px; }
+.notif-action { height: 28px; padding: 0 10px; font-size: 0.76rem; }
+
+@media (pointer: coarse) {
+  .notif-action { height: 36px; }
+}
+
+/* A real .notif-main measures 98px — kind, preview and the action row. Three lines at this
+   spacing match it, so the list does not shift as notifications land. */
+.notif-skeleton-row {
+  display: flex; flex-direction: column; justify-content: center; gap: 8px;
+  min-height: 98px;
+  padding: 10px 12px;
+}

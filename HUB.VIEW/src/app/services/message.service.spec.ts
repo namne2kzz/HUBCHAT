@@ -222,13 +222,32 @@ describe('MessageService', () => {
   describe('search', () => {
     it('GETs the search endpoint with the query and limit', () => {
       let got: unknown;
-      service.search('c1', 'deploy', 10).subscribe(r => (got = r));
+      service.search('c1', 'deploy', {}, 10).subscribe(r => (got = r));
       const req = http.expectOne(r => r.url === MESSAGES + '/search');
       expect(req.request.method).toBe('GET');
       expect(req.request.params.get('q')).toBe('deploy');
       expect(req.request.params.get('limit')).toBe('10');
       req.flush([{ id: 'm1' }]);
       expect(got).toEqual([{ id: 'm1' }]);
+    });
+
+    it('sends only the filters that are set', () => {
+      service.search('c1', '', { fromUserId: 'u2', hasFile: true }).subscribe();
+      const req = http.expectOne(r => r.url === MESSAGES + '/search');
+      expect(req.request.params.get('from')).toBe('u2');
+      expect(req.request.params.get('hasFile')).toBe('true');
+      // An unset filter must not go out at all — a blank "after" would read as a real bound.
+      expect(req.request.params.has('after')).toBeFalse();
+      expect(req.request.params.has('before')).toBeFalse();
+      req.flush([]);
+    });
+
+    it('sends hasFile=false rather than dropping it', () => {
+      // false is a real filter ("messages without a file"), not an absent one.
+      service.search('c1', 'x', { hasFile: false }).subscribe();
+      const req = http.expectOne(r => r.url === MESSAGES + '/search');
+      expect(req.request.params.get('hasFile')).toBe('false');
+      req.flush([]);
     });
   });
 

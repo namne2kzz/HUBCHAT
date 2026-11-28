@@ -131,17 +131,33 @@ public sealed class MessagesController(ISender mediator, ICurrentUser currentUse
         return Ok(result);
     }
 
-    /// <summary>Searches a channel's full message history by text.</summary>
+    /// <summary>Searches a channel's full message history by text, with optional filters.</summary>
     /// <param name="channelId">Channel to search.</param>
-    /// <param name="q">Search term.</param>
+    /// <param name="q">Search term; may be blank when a filter is supplied.</param>
     /// <param name="limit">Max results (1..50, default 30).</param>
+    /// <param name="from">Only messages by this author id.</param>
+    /// <param name="hasFile">True for messages with an attachment, false for those without.</param>
+    /// <param name="after">Only messages at or after this UTC instant.</param>
+    /// <param name="before">Only messages before this UTC instant.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>200 with matching messages (newest first).</returns>
     [HttpGet("channels/{channelId:guid}/messages/search")]
     [ProducesResponseType<IReadOnlyList<MessageDto>>(StatusCodes.Status200OK)]
-    public async Task<IActionResult> Search(Guid channelId, [FromQuery] string q, [FromQuery] int limit, CancellationToken ct)
+    public async Task<IActionResult> Search(
+        Guid channelId,
+        [FromQuery] string q,
+        [FromQuery] int limit,
+        [FromQuery] Guid? from,
+        [FromQuery] bool? hasFile,
+        [FromQuery] DateTime? after,
+        [FromQuery] DateTime? before,
+        CancellationToken ct)
     {
-        var result = await mediator.Send(new SearchMessagesQuery(channelId, q ?? string.Empty, currentUser.Id, limit == 0 ? 30 : limit), ct);
+        var result = await mediator.Send(
+            new SearchMessagesQuery(
+                channelId, q ?? string.Empty, currentUser.Id, limit == 0 ? 30 : limit,
+                from, hasFile, after, before),
+            ct);
         return Ok(result);
     }
 

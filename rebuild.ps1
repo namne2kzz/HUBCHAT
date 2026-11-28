@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
   Rebuild and restart specific HUB services without touching the rest of the stack.
 
@@ -6,7 +6,7 @@
   One or more docker compose service names. Defaults to 'hub-view' when omitted.
   Valid names come from docker-compose.yml: postgres, minio, pgadmin, jaeger,
   otel-collector, dashboard-gateway, chat, realtime, notification, media,
-  gateway, hub-view.
+  calendar, gateway, hub-view.
 
 .PARAMETER NoWait
   Skip the "Press any key" pause at the end (useful in CI / automated pipelines).

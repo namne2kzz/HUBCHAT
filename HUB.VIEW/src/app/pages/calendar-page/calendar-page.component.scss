@@ -1,0 +1,562 @@
+// .icon-btn, .btn-primary/.btn-secondary/.btn-ghost/.btn-danger, .segmented, .banner and
+// .empty-state come from styles.css (component library).
+:host { display: block; height: 100%; min-height: 0; }
+
+.cal-page {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  background: var(--bg-app);
+}
+
+// ── Toolbar ─────────────────────────────────────────────────────────────────
+/* 54px and the same border as .topbar and .sub-head: the three columns' headers have to line
+   up, and a padding-derived height left this one ending 12px short of the sidebar's. */
+.cal-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  height: 54px;
+  padding: 0 1rem;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-surface);
+  flex-shrink: 0;
+}
+
+.cal-nav { display: flex; align-items: center; gap: 0.35rem; }
+
+.cal-today-btn { height: 32px; padding: 0 0.7rem; font-size: 0.8rem; }
+
+.cal-range {
+  margin: 0 0 0 0.5rem;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.cal-actions { display: flex; align-items: center; gap: 0.6rem; }
+
+// ── Body: grid + side panel ─────────────────────────────────────────────────
+.cal-body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+// ── Month grid ──────────────────────────────────────────────────────────────
+.cal-grid-wrap {
+  display: flex;
+  flex-direction: column;
+  // flex: 1 and min-width: 0 — it is now the only child of .cal-body, so nothing else holds it
+  // open. Without these it shrink-wraps its contents, and a month with no events drew a 324px
+  // grid in a 1536px page.
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+
+  &.is-loading { opacity: 0.6; }
+}
+
+.cal-weekdays {
+  display: grid;
+  // Must match .cal-grid exactly, or the headings drift off their columns.
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  width: 100%;
+  border-bottom: 1px solid var(--border);
+  position: sticky;
+  top: 0;
+  background: var(--bg-app);
+  z-index: 1;
+}
+
+.cal-weekday {
+  padding: 0.4rem 0.5rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.cal-grid {
+  display: grid;
+  // minmax(0, 1fr), not 1fr: a bare 1fr floors at min-content, so a month with every calendar
+  // hidden collapsed the whole grid to the width of its day numbers.
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  width: 100%;
+  // auto-rows rather than a fixed 6: a month needs 4–6 weeks and the grid builder decides.
+  grid-auto-rows: minmax(6.5rem, 1fr);
+  flex: 1;
+  min-height: 0;
+}
+
+.cal-cell {
+  border-right: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  padding: 0.25rem 0.3rem 0.35rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-width: 0;
+  overflow: hidden;
+  cursor: pointer;
+
+  &:nth-child(7n) { border-right: none; }
+  &:hover { background: var(--bg-hover); }
+
+  // Weekends sit a shade back; days outside the month are dimmer still.
+  &.is-weekend { background: var(--bg-sunken); }
+  &.is-other-month { background: var(--bg-surface-2); }
+  &.is-other-month .cal-daynum { color: var(--text-muted); opacity: 0.65; }
+
+  &.is-today .cal-daynum {
+    background: var(--accent);
+    color: var(--accent-contrast);
+    border-radius: 999px;
+    width: 1.5rem;
+    height: 1.5rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+}
+
+.cal-cell-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 1.5rem;
+}
+
+.cal-daynum { font-size: 0.78rem; font-weight: 600; color: var(--text-secondary); }
+
+.cal-cell-events {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  overflow: hidden;
+  min-height: 0;
+}
+
+// Timed event: colour dot + time + name.
+.cal-event {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  width: 100%;
+  padding: 0.14rem 0.3rem;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  font-size: 0.74rem;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+
+  &:hover { background: var(--bg-active); }
+}
+
+.cal-event-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: currentColor;
+  flex-shrink: 0;
+}
+
+.cal-event-time {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  flex-shrink: 0;
+  color: var(--text-secondary);
+}
+
+.cal-event-title {
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+// All-day: a pale filled bar, so it reads as a span rather than a moment.
+.cal-allday {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  padding: 0.14rem 0.4rem;
+  border: none;
+  border-radius: 4px;
+  background: var(--evt-bg, var(--bg-active));
+  color: var(--evt-fg, var(--text-primary));
+  font-size: 0.74rem;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+
+  .cal-event-title { color: inherit; font-weight: 600; }
+}
+
+.cal-more {
+  align-self: flex-start;
+  padding: 0.1rem 0.3rem;
+  font-size: 0.7rem;
+  font-weight: 600;
+  font-family: inherit;
+  color: var(--text-muted);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+
+  &:hover { color: var(--text-primary); }
+}
+
+// ── Week / day time grid ────────────────────────────────────────────────────
+.cal-time-wrap {
+  display: flex;
+  flex-direction: column;
+  // Same as .cal-grid-wrap: sole child of .cal-body now, so it must claim the width itself.
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+
+  &.is-loading { opacity: 0.6; }
+}
+
+// The gutter column is repeated by every row so the day columns stay aligned.
+.cal-time-head,
+.cal-allday-strip,
+.cal-time-grid {
+  display: grid;
+  grid-template-columns: 56px repeat(var(--cal-cols, 7), minmax(0, 1fr));
+}
+
+.cal-time-head {
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.cal-time-day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  padding: 6px 4px;
+  background: transparent;
+  border: none;
+  border-left: 1px solid var(--border);
+  cursor: pointer;
+  font-family: inherit;
+
+  &:hover { background: var(--bg-hover); }
+
+  &.is-today .cal-time-dom {
+    background: var(--accent);
+    color: var(--accent-contrast);
+    border-radius: 999px;
+    width: 1.5rem;
+    height: 1.5rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+}
+
+.cal-time-dow {
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.cal-time-dom { font-size: 0.86rem; font-weight: 700; color: var(--text-primary); }
+
+.cal-allday-strip {
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+  min-height: 26px;
+}
+
+.cal-allday-label {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding-right: 6px;
+  font-size: 0.64rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.cal-allday-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 3px 3px;
+  border-left: 1px solid var(--border);
+  min-width: 0;
+}
+
+.cal-time-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.cal-gutter { position: relative; }
+
+.cal-gutter-slot {
+  height: var(--cal-hour, 52px);
+  position: relative;
+
+  span {
+    position: absolute;
+    top: -0.55em;
+    right: 6px;
+    font-size: 0.68rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--text-muted);
+  }
+
+  // The 00:00 label would hang above the grid, so it is left out.
+  &:first-child span { display: none; }
+}
+
+.cal-col {
+  position: relative;
+  border-left: 1px solid var(--border);
+  min-width: 0;
+
+  &.is-weekend { background: var(--bg-sunken); }
+}
+
+.cal-slot {
+  height: var(--cal-hour, 52px);
+  border-bottom: 1px solid var(--border);
+  cursor: pointer;
+
+  &:hover { background: var(--bg-hover); }
+}
+
+// Event block: 7px radius, left border in the calendar colour (spec page 8, note 1).
+.cal-block {
+  position: absolute;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 3px 5px;
+  // Hairline gap so adjacent lanes stay visually separate.
+  margin-right: 2px;
+  border: 1px solid transparent;
+  border-left: 3px solid currentColor;
+  border-radius: 7px;
+  background: var(--evt-bg, var(--bg-active));
+  font-family: inherit;
+  text-align: left;
+  overflow: hidden;
+  cursor: pointer;
+
+  &:hover { filter: brightness(1.06); }
+
+  // The selected event gets a 2px border (spec page 8, note 3).
+  &.is-selected { border-color: var(--accent); border-width: 2px; }
+
+  &.is-dragging {
+    opacity: 0.85;
+    box-shadow: var(--shadow);
+    cursor: grabbing;
+    z-index: 3;
+  }
+}
+
+.cal-block-time {
+  font-size: 0.66rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--evt-fg, var(--text-secondary));
+}
+
+.cal-block-title {
+  font-size: 0.74rem;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+// "Now" line in accent orange (spec page 8, note 5).
+.cal-now {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: var(--accent);
+  z-index: 4;
+  pointer-events: none;
+}
+
+.cal-now-dot {
+  position: absolute;
+  left: -4px;
+  top: -3px;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--accent);
+}
+
+// ── Quick-view popover ──────────────────────────────────────────────────────
+.preview-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  // Desktop: an invisible catcher for the outside-click that closes the popover.
+  background: transparent;
+}
+
+.preview {
+  position: fixed;
+  z-index: 61;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(92vw, 360px);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-lg);
+}
+
+.preview-head { display: flex; align-items: center; gap: 8px; }
+
+.preview-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  background: currentColor;
+  flex-shrink: 0;
+}
+
+.preview-title {
+  margin: 0;
+  flex: 1;
+  min-width: 0;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.preview-when { margin: 0; font-size: 0.8rem; color: var(--text-secondary); }
+
+.preview-notes {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  white-space: pre-wrap;
+  max-height: 8rem;
+  overflow-y: auto;
+}
+
+.preview-actions { display: flex; align-items: center; gap: 6px; margin-top: 4px; }
+.preview-spacer { flex: 1; }
+.preview-actions .btn-ghost,
+.preview-actions .btn-secondary,
+.preview-actions .btn-danger { height: 32px; padding: 0 0.75rem; font-size: 0.8rem; }
+
+// ── FAB: phone only ─────────────────────────────────────────────────────────
+.cal-fab {
+  display: none;
+  position: absolute;
+  right: 16px;
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  z-index: 20;
+  width: 56px;
+  height: 56px;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 999px;
+  // One of the three places a gradient is allowed.
+  background: var(--accent-gradient);
+  color: var(--accent-contrast);
+  box-shadow: var(--shadow-lg);
+  cursor: pointer;
+}
+
+// ── Phone: a month grid is unreadable at 390px, so the day agenda replaces it ──
+@media (max-width: 767px) {
+  .cal-page { position: relative; }
+  .cal-fab { display: flex; }
+
+  /* Two rows, not one: the bar needs 529px of content in a 440px screen, so Week and Month
+     fell off the right edge. Date navigation reads first, the view switcher sits under it at
+     full width. The fixed 54px header height is a desktop concern — here it grows. */
+  .cal-toolbar {
+    flex-wrap: wrap;
+    height: auto;
+    padding: 0.5rem 0.6rem;
+    gap: 0.5rem;
+  }
+  .cal-nav { flex: 1 1 100%; min-width: 0; }
+  .cal-actions { flex: 1 1 100%; }
+  /* Full width and equal thirds, so Day/Week/Month read as one control instead of a strip
+     that happens to fit. */
+  .cal-actions .segmented { display: flex; width: 100%; }
+  .cal-actions .segmented-opt { flex: 1; }
+
+  .cal-range { font-size: 0.88rem; margin-left: 0.25rem; min-width: 0; }
+  // The toolbar CTA is unreachable at this width; the FAB is the create action.
+  .cal-actions .btn-cta { display: none; }
+
+  .cal-grid { grid-auto-rows: minmax(4.2rem, 1fr); }
+  .cal-cell { padding: 0.2rem; }
+  .cal-event-time { display: none; }      // the dot and the name are what fit
+  .cal-weekday { font-size: 0.6rem; padding: 0.3rem 0.1rem; }
+
+  .cal-time-head,
+  .cal-allday-strip,
+  .cal-time-grid { grid-template-columns: 44px repeat(var(--cal-cols, 7), 1fr); }
+
+  // Tapping an event opens a bottom sheet rather than a centred popover.
+  .preview-backdrop { background: var(--bg-overlay); }
+  .preview {
+    top: auto;
+    bottom: 0;
+    left: 0;
+    transform: none;
+    width: 100%;
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+    border-bottom: none;
+    padding-bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+    animation: preview-up var(--dur-sheet) var(--ease-sheet);
+  }
+  .preview-actions .btn-ghost,
+  .preview-actions .btn-secondary,
+  .preview-actions .btn-danger { height: var(--touch); }
+}
+
+@keyframes preview-up {
+  from { transform: translateY(100%); }
+  to   { transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .preview { animation: none; }
+  .cal-block { transition: none; }
+}
+
+// Event colour classes (.evt-blue …) are global — see styles.css — because the event
+// dialog's swatches need the same tokens and scoped styles would not reach them.

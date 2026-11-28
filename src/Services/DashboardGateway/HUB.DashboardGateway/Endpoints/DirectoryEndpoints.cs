@@ -1,3 +1,4 @@
+using HUB.DashboardGateway.Dashboard;
 using HUB.DashboardGateway.Directory;
 using HUB.Shared.Auth;
 
@@ -70,6 +71,17 @@ public static class DirectoryEndpoints
         {
             var settings = await directory.GetUserSettingsAsync(currentUser.Id, ct);
             return settings is null ? Results.NotFound() : Results.Ok(settings);
+        });
+
+        // Another user's display timezone — only the zone, never their whole settings map. The DM
+        // header shows the other person's local time so you can see before messaging them that it
+        // is 02:00 where they are (spec page 14, note 1).
+        group.MapGet("/users/{userId:guid}/timezone", async (Guid userId, IDirectoryService directory, CancellationToken ct) =>
+        {
+            var settings = await directory.GetUserSettingsAsync(userId, ct);
+            // Null zone is a valid answer: it means "they follow their browser", and the client
+            // then shows nothing rather than guessing a wrong time.
+            return Results.Ok(new UserTimezone(userId, settings?.Get("ui.timezone")));
         });
 
         return app;

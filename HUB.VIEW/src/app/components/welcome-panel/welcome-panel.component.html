@@ -1,0 +1,91 @@
+<div class="welcome">
+  <div class="welcome-inner">
+
+    <p class="welcome-day">{{ today() }}</p>
+    <h1 class="welcome-title">Welcome back{{ userName() ? ', ' + userName() : '' }}</h1>
+
+    @if (isFirstRun()) {
+      <!-- Nothing to summarise yet: a checklist beats an empty page (spec page 1, note 5). -->
+      <p class="welcome-sub">Three things to get you started.</p>
+      <ol class="welcome-checklist">
+        <li>
+          <span class="welcome-check-n">1</span>
+          <span class="welcome-check-text">
+            <strong>Join a channel</strong>
+            <span>Pick one from the sidebar to see what your team is talking about.</span>
+          </span>
+        </li>
+        <li>
+          <span class="welcome-check-n">2</span>
+          <span class="welcome-check-text">
+            <strong>Invite your team</strong>
+            <span>A channel is quiet until the people who need it are in.</span>
+          </span>
+        </li>
+        <li>
+          <span class="welcome-check-n">3</span>
+          <span class="welcome-check-text">
+            <strong>Turn on notifications</strong>
+            <span>So a mention reaches you without this tab being open.</span>
+          </span>
+        </li>
+      </ol>
+    } @else if (allCaughtUp()) {
+      <p class="welcome-sub">You're all caught up. Nothing is waiting on you.</p>
+    } @else {
+      <p class="welcome-sub">
+        You have
+        @if (mentions().length) { <strong>{{ mentions().length }} unread mention{{ mentions().length === 1 ? '' : 's' }}</strong> }
+        @if (mentions().length && totalUnread()) { and }
+        @if (totalUnread()) { <strong>{{ totalUnread() }} unread message{{ totalUnread() === 1 ? '' : 's' }}</strong> }
+        @if (nextEvent()) { , plus an event coming up }.
+      </p>
+
+      <!-- Summary cards: each one jumps straight to where the work is (spec page 1, note 1). -->
+      <div class="welcome-cards">
+        @if (mentions().length; as count) {
+          <button type="button" class="welcome-card" (click)="openMention(mentions()[0])">
+            <span class="welcome-card-kind">{{ count }} mention{{ count === 1 ? '' : 's' }}</span>
+            <span class="welcome-card-main">{{ mentions()[0].preview }}</span>
+          </button>
+        }
+
+        @if (unreadChannels().length; as count) {
+          <button type="button" class="welcome-card" (click)="openChannel.emit(unreadChannels()[0].id)">
+            <span class="welcome-card-kind">{{ count }} unread channel{{ count === 1 ? '' : 's' }}</span>
+            <span class="welcome-card-main">
+              {{ channelLabel(unreadChannels()[0]) }} · {{ unreadMap()[unreadChannels()[0].id] }} new
+            </span>
+          </button>
+        }
+
+        @if (nextEvent(); as ev) {
+          <button type="button" class="welcome-card" (click)="ev.channelId && openChannel.emit(ev.channelId)">
+            <span class="welcome-card-kind">{{ nextEventWhen() }}</span>
+            <span class="welcome-card-main">{{ ev.preview }}</span>
+          </button>
+        }
+      </div>
+    }
+
+    @if (recent().length) {
+      <section class="welcome-section">
+        <h2 class="welcome-section-title">Recently visited</h2>
+        <div class="welcome-recent">
+          @for (ch of recent(); track ch.id) {
+            <button type="button" class="welcome-recent-item" (click)="openChannel.emit(ch.id)">
+              {{ channelLabel(ch) }}
+            </button>
+          }
+        </div>
+      </section>
+    }
+
+    <!-- One primary action; the rest are secondary (spec page 1, note 3). -->
+    <div class="welcome-actions">
+      <button type="button" class="btn-primary btn-cta" (click)="newMessage.emit()">New message</button>
+      <button type="button" class="btn-secondary" (click)="createChannel.emit()">Create channel</button>
+    </div>
+
+  </div>
+</div>

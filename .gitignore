@@ -53,3 +53,6 @@ coverage/
 .DS_Store
 Thumbs.db
 .claude/self-test.local.json
+
+# Windows has no /dev/null: `sass ... /dev/null` writes a file named "nul" instead.
+nul

@@ -1,10 +1,11 @@
 import { inject, Injectable, signal } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import { StorageKeys } from '../core/constants/storage-keys.constant';
 import { ConfigService } from '../core/services/config.service';
 import {
   AddChannelMemberRequest, ChannelDto, ChannelMemberDto,
-  CreateChannelRequest, OpenLinkedThreadRequest, UpdateChannelRequest,
+  CreateChannelRequest, OpenLinkedThreadRequest, SetChannelNotificationsRequest, UpdateChannelRequest,
 } from '../models/channel.model';
 
 @Injectable({ providedIn: 'root' })
@@ -33,10 +34,83 @@ export class ChannelService {
   selectChannel(id: string): void {
     this._selectedId.set(id);
     try { localStorage.setItem(ChannelService.SELECTION_KEY, id); } catch { /* storage unavailable */ }
+    this.rememberVisit(id);
   }
+
+  /**
+   * Unread count per channel id. Owned here rather than in the shell because the welcome screen
+   * needs the same numbers the sidebar badges show, and neither is the other's parent.
+   */
+  readonly unreadMap = signal<Record<string, number>>({});
+
+  /** How many recently-visited channels the welcome screen offers. */
+  private static readonly RecentLimit = 5;
+
+  /** Recently opened channel ids, newest first. */
+  readonly recentChannelIds = signal<string[]>(this.readRecent());
+
+  /** Moves a channel to the front of the recent list and trims it. @param id Channel id. */
+  private rememberVisit(id: string): void {
+    const next = [id, ...this.recentChannelIds().filter(x => x !== id)]
+      .slice(0, ChannelService.RecentLimit);
+    this.recentChannelIds.set(next);
+    try { localStorage.setItem(StorageKeys.recentChannels, JSON.stringify(next)); } catch { /* storage unavailable */ }
+  }
+
+  private readRecent(): string[] {
+    try {
+      const raw = localStorage.getItem(StorageKeys.recentChannels);
+      const parsed: unknown = raw ? JSON.parse(raw) : [];
+      // Anything could be in storage — only take it if it is really a list of strings.
+      return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === 'string') : [];
+    } catch {
+      return [];
+    }
+  }
+
+  // ── Mobile: which of the two panes is on screen ───────────────────────────
+  private readonly _mobilePane = signal<'list' | 'chat'>('list');
+
+  /**
+   * Which pane the phone layout shows. Lives here rather than in the shell because the shell
+   * (channel list) and the channel page (its Back button) both drive it, and neither is the
+   * other's parent. Ignored above the phone breakpoint, where both panes are visible.
+   */
+  readonly mobilePane = this._mobilePane.asReadonly();
+
+  /**
+   * Bumped when something outside the shell asks it to open a dialog — the welcome screen's
+   * "New message" and "Create channel" buttons live in the channel page, which is not the
+   * shell's child, so there is no @Output path from one to the other.
+   */
+  readonly newMessageRequest = signal(0);
+  readonly createChannelRequest = signal(0);
+
+  /** Asks the shell to open the new-direct-message dialog. */
+  requestNewMessage(): void { this.newMessageRequest.update(n => n + 1); }
+
+  /** Asks the shell to open the create-channel dialog. */
+  requestCreateChannel(): void { this.createChannelRequest.update(n => n + 1); }
+
+  /** Shows the conversation pane on a phone. */
+  showChatPane(): void { this._mobilePane.set('chat'); }
+
+  /** Returns to the channel-list pane on a phone. */
+  showListPane(): void { this._mobilePane.set('list'); }
 
   private readStoredSelection(): string | null {
     try { return localStorage.getItem(ChannelService.SELECTION_KEY); } catch { return null; }
+  }
+
+  /**
+   * Sets the caller's notification preferences for one channel
+   * (PUT /channels/{id}/notifications).
+   * @param id Channel id.
+   * @param body Level, mute flag and optional duration.
+   * @returns Completes on success.
+   */
+  setNotifications(id: string, body: SetChannelNotificationsRequest): Observable<void> {
+    return this.http.put<void>(`${this.apiUrl}/${id}/notifications`, body);
   }
 
   /** Stores the loaded channel list — called by shell after each successful list(). */

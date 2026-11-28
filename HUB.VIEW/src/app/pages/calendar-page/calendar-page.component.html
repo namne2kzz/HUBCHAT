@@ -1,0 +1,227 @@
+<div class="cal-page">
+
+  <!-- ── Toolbar: Today · ‹ › · title · view segmented · New event ──────────── -->
+  <header class="cal-toolbar">
+    <div class="cal-nav">
+      <button type="button" class="btn-secondary cal-today-btn" (click)="today()">Today</button>
+      <button type="button" class="icon-btn" (click)="previous()" aria-label="Previous">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="15 18 9 12 15 6"/>
+        </svg>
+      </button>
+      <button type="button" class="icon-btn" (click)="next()" aria-label="Next">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="9 18 15 12 9 6"/>
+        </svg>
+      </button>
+      <h1 class="cal-range">{{ rangeLabel() }}</h1>
+    </div>
+
+    <div class="cal-actions">
+      <div class="segmented" role="group" aria-label="Calendar view">
+        <button type="button" class="segmented-opt" [class.is-active]="view() === 'day'"
+                (click)="setView('day')">Day</button>
+        <button type="button" class="segmented-opt" [class.is-active]="view() === 'week'"
+                (click)="setView('week')">Week</button>
+        <button type="button" class="segmented-opt" [class.is-active]="view() === 'month'"
+                (click)="setView('month')">Month</button>
+      </div>
+      <!-- The one gradient CTA on this screen. -->
+      <button type="button" class="btn-primary btn-cta" (click)="openCreate(anchor())">New event</button>
+    </div>
+  </header>
+
+  @if (loadFailed()) {
+    <p class="banner banner-danger" role="alert">Could not load your calendar. Check your connection and try again.</p>
+  }
+
+  <div class="cal-body">
+
+    <!-- ══ MONTH GRID ══════════════════════════════════════════════════════ -->
+    @if (view() === 'month') {
+      <section class="cal-grid-wrap" [class.is-loading]="calendar.loading()">
+        <div class="cal-weekdays">
+          @for (label of weekdays; track label) {
+            <span class="cal-weekday">{{ label }}</span>
+          }
+        </div>
+
+        <div class="cal-grid">
+          @for (day of days(); track day.date.getTime()) {
+            <!-- Clicking the empty part of a cell quick-creates on that day. -->
+            <div class="cal-cell"
+                 [class.is-other-month]="!day.inCurrentMonth"
+                 [class.is-weekend]="isWeekend(day.date)"
+                 [class.is-today]="day.isToday"
+                 (click)="openCreate(day.date)">
+
+              <div class="cal-cell-head">
+                <span class="cal-daynum">{{ day.date | date:'d' }}</span>
+              </div>
+
+              <div class="cal-cell-events">
+                @for (e of visibleEvents(day); track e.id) {
+                  @if (e.isAllDay) {
+                    <!-- All-day reads as a filled bar; a timed event as dot + time + name. -->
+                    <button type="button" class="cal-allday" [class]="'cal-allday ' + colorClass(e)"
+                            (click)="$event.stopPropagation(); openPreview(e)" [title]="e.title">
+                      <span class="cal-event-title">{{ e.title }}</span>
+                    </button>
+                  } @else {
+                    <button type="button" class="cal-event" [class]="'cal-event ' + colorClass(e)"
+                            (click)="$event.stopPropagation(); openPreview(e)" [title]="e.title">
+                      <span class="cal-event-dot" aria-hidden="true"></span>
+                      <span class="cal-event-time">{{ timeLabel(e) }}</span>
+                      <span class="cal-event-title">{{ e.title }}</span>
+                    </button>
+                  }
+                }
+                @if (hiddenCount(day); as more) {
+                  <button type="button" class="cal-more"
+                          (click)="$event.stopPropagation(); setView('day'); jumpTo(day.date)">
+                    +{{ more }} more
+                  </button>
+                }
+              </div>
+
+            </div>
+          }
+        </div>
+      </section>
+    }
+
+    <!-- ══ WEEK / DAY TIME GRID ════════════════════════════════════════════ -->
+    @else {
+      <section class="cal-time-wrap" [class.is-loading]="calendar.loading()">
+
+        <!-- Day headers, aligned with the hour gutter below. -->
+        <div class="cal-time-head" [style.--cal-cols]="days().length">
+          <span class="cal-gutter-pad"></span>
+          @for (day of days(); track day.date.getTime()) {
+            <button type="button" class="cal-time-day" [class.is-today]="day.isToday"
+                    (click)="setView('day'); jumpTo(day.date)">
+              <span class="cal-time-dow">{{ day.date | date:'EEE' }}</span>
+              <span class="cal-time-dom">{{ day.date | date:'d' }}</span>
+            </button>
+          }
+        </div>
+
+        <!-- All-day strip, so whole-day events never eat into the hour grid. -->
+        @if (allDayRows().length) {
+          <div class="cal-allday-strip" [style.--cal-cols]="days().length">
+            <span class="cal-gutter-pad cal-allday-label">All day</span>
+            @for (row of allDayRows(); track row.day.date.getTime()) {
+              <div class="cal-allday-cell">
+                @for (e of row.events; track e.id) {
+                  <button type="button" class="cal-allday" [class]="'cal-allday ' + colorClass(e)"
+                          (click)="openPreview(e)" [title]="e.title">
+                    <span class="cal-event-title">{{ e.title }}</span>
+                  </button>
+                }
+              </div>
+            }
+          </div>
+        }
+
+        <div class="cal-time-scroll" #timeGrid>
+          <div class="cal-time-grid" [style.--cal-cols]="days().length"
+               [style.--cal-hour]="hourHeight + 'px'">
+
+            <!-- Hour gutter -->
+            <div class="cal-gutter">
+              @for (slot of hours; track slot.hour) {
+                <div class="cal-gutter-slot"><span>{{ slot.label }}</span></div>
+              }
+            </div>
+
+            <!-- One column per visible day -->
+            @for (col of timedColumns(); track col.day.date.getTime()) {
+              <div class="cal-col" [class.is-weekend]="isWeekend(col.day.date)">
+
+                @for (slot of hours; track slot.hour) {
+                  <div class="cal-slot" (click)="createAt(col.day.date, slot.hour)"
+                       [attr.aria-label]="'Create an event at ' + slot.label"></div>
+                }
+
+                @for (box of col.boxes; track box.event.id) {
+                  <button type="button"
+                          class="cal-block"
+                          [class]="'cal-block ' + colorClass(box.event)"
+                          [class.is-selected]="preview()?.id === box.event.id"
+                          [class.is-dragging]="dragging()?.event?.id === box.event.id"
+                          [style.top]="boxStyle(box)['top']"
+                          [style.height]="boxStyle(box)['height']"
+                          [style.left]="boxStyle(box)['left']"
+                          [style.width]="boxStyle(box)['width']"
+                          [style.transform]="'translateY(' + dragOffset(box.event) + 'px)'"
+                          (pointerdown)="startDrag(box.event, $event)"
+                          (click)="openPreview(box.event)"
+                          [title]="box.event.title">
+                    <span class="cal-block-time">{{ timeLabel(box.event) }}</span>
+                    <span class="cal-block-title">{{ box.event.title }}</span>
+                  </button>
+                }
+
+                <!-- "Now" line, only in the column that is actually today. -->
+                @if (col.day.isToday && nowOffset() !== null) {
+                  <div class="cal-now" [style.top.px]="nowOffset()" aria-hidden="true">
+                    <span class="cal-now-dot"></span>
+                  </div>
+                }
+
+              </div>
+            }
+          </div>
+        </div>
+      </section>
+    }
+
+
+  </div>
+
+  <!-- Mobile: the single reachable create action (the toolbar CTA is off-screen at this width). -->
+  <button type="button" class="cal-fab" (click)="openCreate(anchor())" aria-label="New event">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+      <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+    </svg>
+  </button>
+
+</div>
+
+<!-- ── Quick-view popover (desktop) / bottom sheet (phone) ──────────────────── -->
+@if (preview(); as e) {
+  <div class="preview-backdrop" (click)="closePreview()"></div>
+  <div class="preview" role="dialog" aria-modal="true" [attr.aria-label]="e.title">
+    <div class="preview-head">
+      <span class="preview-dot" [class]="'preview-dot ' + colorClass(e)" aria-hidden="true"></span>
+      <h3 class="preview-title">{{ e.title }}</h3>
+      <button type="button" class="icon-btn" (click)="closePreview()" aria-label="Close">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+
+    <p class="preview-when">{{ e.startsAtUtc | date:'EEEE, d MMM' }} · {{ spanLabel(e) }}</p>
+    @if (e.notes) { <p class="preview-notes">{{ e.notes }}</p> }
+
+    <div class="preview-actions">
+      @if (e.channelId) {
+        <button type="button" class="btn-ghost" (click)="openChat(e)">Open chat</button>
+      }
+      <span class="preview-spacer"></span>
+      @if (e.canEdit) {
+        <button type="button" class="btn-danger" (click)="deleteFromPreview(e)">Delete</button>
+        <button type="button" class="btn-secondary" (click)="openEdit(e)">Edit</button>
+      }
+    </div>
+  </div>
+}
+
+@if (dialogOpen() && workspaceId()) {
+  <app-event-dialog
+    [workspaceId]="workspaceId()"
+    [event]="editing()"
+    [defaultDate]="newEventDate()"
+    (saved)="onSaved()"
+    (deleted)="onDeleted()"
+    (close)="closeDialog()" />
+}

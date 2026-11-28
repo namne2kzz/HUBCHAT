@@ -8,9 +8,13 @@ namespace HUB.Chat.Application.Channels.DTOs;
 /// <param name="Muted">Whether the member muted the channel.</param>
 /// <param name="JoinedAt">When the member joined.</param>
 /// <param name="LastReadAt">The member's read point — drives the DM "Seen" receipt (CF-15); null if never read.</param>
+/// <param name="NotificationLevel">Per-channel notification override; Default follows the global setting.</param>
+/// <param name="MutedUntil">When a temporary mute lapses; null for an indefinite mute or none.</param>
 public sealed record ChannelMemberDto(
     Guid UserId,
     ChannelMemberRole Role,
     bool Muted,
     DateTime JoinedAt,
-    DateTime? LastReadAt = null);
+    DateTime? LastReadAt = null,
+    ChannelNotificationLevel NotificationLevel = ChannelNotificationLevel.Default,
+    DateTime? MutedUntil = null);

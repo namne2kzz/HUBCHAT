@@ -20,11 +20,72 @@
      colour in the theme, so these dialogs read as a black slab against the app behind
      them while the create-channel dialog sat one step lighter. Same surface, same
      border and radius, so every dialog is one material. */
-  background: var(--bg-sidebar);
+  background: var(--bg-surface);
   border: 1px solid var(--border-strong);
   border-radius: var(--radius);
   box-shadow: var(--shadow-lg);
   overflow: hidden;
+}
+
+/* ── Desktop ≥1280: docked panel on the right, not a modal ──────────────────
+   The spec's three-pane rule: at this width there is room to keep the conversation visible
+   while Details is open, so it stops covering the chat and takes its own column. */
+@media (min-width: 1280px) {
+  .info-backdrop { display: none; }   /* nothing is covered, so nothing to dismiss through */
+
+  /* Static, not fixed: the panel becomes a flex child of .channel-body, so the chat column
+     shrinks around it instead of being covered. 320px per the spec. */
+  .info-modal {
+    position: static;
+    transform: none;
+    width: 320px;
+    flex-shrink: 0;
+    max-height: none;
+    height: 100%;
+    border-radius: 0;
+    border-width: 0 0 0 1px;
+    box-shadow: none;
+  }
+
+  /* Matches .topbar (54px, same bottom rule) so the panel heading and the channel heading
+     sit on one line and read as a single bar across the page. */
+  .info-head {
+    height: 54px;
+    padding: 0 16px;
+    flex-shrink: 0;
+    border-bottom: 1px solid var(--border);
+  }
+}
+
+/* ── Phone: bottom sheet, not a centred modal ───────────────────────────────
+   A centred dialog on a phone is both hard to reach one-handed and smaller than it needs
+   to be. Anchoring it to the bottom edge puts the controls under the thumb and lets the
+   content use the full width. */
+@media (max-width: 767px) {
+  .info-modal {
+    top: auto;
+    bottom: 0;
+    left: 0;
+    transform: none;
+    width: 100%;
+    max-height: 88dvh;
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+    border-bottom: none;
+    /* Clear of the iPhone home bar. */
+    padding-bottom: env(safe-area-inset-bottom, 0);
+    animation: info-sheet-up var(--dur-sheet) var(--ease-sheet);
+  }
+  /* The header is where the sheet is grabbed, so give it a little more room to hit. */
+  .info-head { padding-top: 18px; }
+}
+
+@keyframes info-sheet-up {
+  from { transform: translateY(100%); }
+  to   { transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .info-modal { animation: none; }
 }
 
 .info-head {
@@ -54,19 +115,57 @@
   &:hover { background: var(--bg-hover); color: var(--text-primary); }
 }
 
-.info-tabs {
+/* Five tabs need more than the 320px panel has, so the row WRAPS to a second line rather
+   than squeezing every label to an ellipsis ("Memb…") or pushing the last tab off screen,
+   which is what the two earlier attempts did. Each tab keeps its natural width. */
+/* The tabs scroll sideways rather than wrapping: a second row for one stray tab reads as a
+   separate thing, and the arrows make the hidden ones reachable without a trackpad gesture. */
+.info-tabs-bar {
   display: flex;
-  gap: 4px;
-  padding: 0 12px;
+  align-items: stretch;
   border-bottom: 1px solid var(--border);
 }
+
+.info-tabs-nav {
+  flex: 0 0 auto;
+  display: flex; align-items: center; justify-content: center;
+  width: 24px;
+  padding: 0;
+  color: var(--text-muted);
+  background: var(--bg-surface);
+  border: none; cursor: pointer;
+  transition: color var(--dur-fast) var(--ease-out);
+
+  &:hover:not(:disabled) { color: var(--text-primary); }
+  /* Kept in place rather than hidden, so the strip does not shift as you reach an end. */
+  &:disabled { opacity: 0.3; cursor: default; }
+}
+
+.info-tabs {
+  display: flex;
+  gap: 0 2px;
+  padding: 0 8px;
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;          /* the arrows are the affordance; a bar under tabs is noise */
+  scroll-behavior: smooth;
+
+  &::-webkit-scrollbar { display: none; }
+}
 .info-tab {
-  padding: 10px 10px;
+  /* Natural width, never shrunk below the label — the strip scrolls instead. */
+  flex: 0 0 auto;
+  white-space: nowrap;
+  padding: 10px 8px;
   border: none;
   background: transparent;
   color: var(--text-muted);
-  font-size: 0.82rem;
+  font-size: 0.8rem;
   font-weight: 600;
+  font-family: inherit;
+  line-height: 1.2;
+  white-space: nowrap;
   cursor: pointer;
   border-bottom: 2px solid transparent;
   margin-bottom: -1px;
@@ -105,7 +204,7 @@
 .info-muted { color: var(--text-muted); }
 .info-input {
   margin-top: 6px; width: 100%;
-  background: var(--bg-sidebar);
+  background: var(--bg-surface-2);
   border: 1px solid var(--border);
   border-radius: 8px; padding: 7px 10px;
   color: var(--text-primary); font-size: 0.85rem; outline: none;
@@ -152,11 +251,14 @@
 /* Same shape as .type-btn in styles.css, which the create-channel dialog uses for this
    exact Public/Private choice: two columns, same padding, radius and selected state. The
    two dialogs were drawing one decision in two different styles. */
-.vis-options { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; }
+/* Stacked, not side by side: two columns inside the 320px panel left each card about
+   140px, so "Anyone in the repo can view & join" broke across three ragged lines.
+   One per row gives each description a full line to sit on. */
+.vis-options { display: flex; flex-direction: column; gap: 0.5rem; }
 .vis-option {
   display: flex; align-items: flex-start; gap: 0.6rem;
   padding: 0.5rem 0.65rem; border-radius: var(--radius-sm); cursor: pointer; text-align: left;
-  background: var(--bg-sidebar); border: 1px solid var(--border);
+  background: var(--bg-surface-2); border: 1px solid var(--border);
   color: var(--text-secondary); transition: border-color .12s, background .12s;
 
   &:hover:not(:disabled) { border-color: var(--border-strong); }
@@ -185,3 +287,67 @@
   &:hover:not(:disabled) { border-color: var(--text-primary); color: var(--text-primary); }
   &:disabled { opacity: 0.5; cursor: default; }
 }
+
+/* ── Pinned tab ───────────────────────────────────────────────────────────── */
+/* Same padding and inner gap as .pin-main, so the list holds its place. */
+.pin-skeleton {
+  display: flex; flex-direction: column; gap: 3px;
+  padding: 9px 10px;
+
+  /* Measured against a real .pin-main (60px): an author line plus two body lines, at these
+     heights, lands within a pixel of it. */
+  .skeleton-line-sm { height: 0.8rem; }
+  .skeleton-line { height: 0.82rem; }
+}
+
+.pin-list { display: flex; flex-direction: column; gap: 3px; }
+.pin-item {
+  display: flex; align-items: flex-start; gap: 4px;
+  border-radius: 9px;
+  &:hover { background: var(--bg-hover); }
+}
+.pin-main {
+  flex: 1; min-width: 0;
+  display: flex; flex-direction: column; gap: 3px;
+  padding: 9px 10px; text-align: left;
+  background: transparent; border: none; cursor: pointer;
+}
+.pin-top { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.pin-author { font-size: 0.8rem; font-weight: 700; color: var(--text-primary); }
+.pin-time { font-size: 0.68rem; color: var(--text-muted); margin-left: auto; flex-shrink: 0; }
+.pin-body {
+  font-size: 0.8rem; color: var(--text-secondary);
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.pin-unpin {
+  flex-shrink: 0; margin: 9px 8px 0 0;
+  display: flex; align-items: center; justify-content: center;
+  width: 24px; height: 24px;
+  color: var(--text-muted); background: transparent; border: none; border-radius: 6px; cursor: pointer;
+  &:hover { background: var(--bg-active); color: var(--text-primary); }
+}
+
+/* ── Notification override row in About (spec page 18) ────────────────────── */
+.info-notif-row {
+  display: flex; align-items: center; gap: 10px; width: 100%;
+  margin-top: 10px;
+  padding: 11px 12px;
+  text-align: left; font-family: inherit;
+  color: var(--text-muted);
+  background: var(--bg-surface-2);
+  border: 1px solid var(--border); border-radius: 10px;
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease-out);
+
+  &:hover { background: var(--bg-hover); }
+}
+.info-notif-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.info-notif-label { font-size: 0.84rem; font-weight: 600; color: var(--text-primary); }
+.info-notif-value { font-size: 0.74rem; color: var(--text-muted); }
+
+@media (pointer: coarse) {
+  .info-notif-row { min-height: 56px; }
+}
+
+/* The creator is context for the date, not a second fact: same line, quieter. */
+.info-value-by { color: var(--text-muted); }

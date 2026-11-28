@@ -17,6 +17,12 @@ namespace HUB.Shared.Contracts.Events;
 /// <param name="ByUserId">User who triggered it, if any.</param>
 /// <param name="Preview">Short preview text.</param>
 /// <param name="CreatedAt">UTC time the notification was created.</param>
+/// <param name="OccursAtUtc">
+/// UTC instant the notification is *about* — a calendar event's start, for a reminder; null for kinds
+/// that refer to no particular time. Appended last and optional so events published before it existed
+/// still deserialize (as null). Sent as an instant, not formatted text, so the client can render it in
+/// the viewer's own timezone — this service does not know that zone.
+/// </param>
 public sealed record NotificationCreated(
     Guid NotificationId,
     Guid UserId,
@@ -25,4 +31,5 @@ public sealed record NotificationCreated(
     Guid? ChannelId,
     Guid? ByUserId,
     string Preview,
-    DateTime CreatedAt) : IntegrationEvent;
+    DateTime CreatedAt,
+    DateTime? OccursAtUtc = null) : IntegrationEvent;

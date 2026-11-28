@@ -1,0 +1,57 @@
+<div class="cns-backdrop" (click)="onBackdrop($event)">
+  <div class="cns-sheet" role="dialog" aria-modal="true" aria-labelledby="cns-title">
+
+    <header class="cns-head">
+      <div class="cns-head-text">
+        <span class="cns-eyebrow">Notifications</span>
+        <h2 id="cns-title" class="cns-title">#{{ channelName() }}</h2>
+      </div>
+      <button type="button" class="icon-btn" (click)="close.emit()" aria-label="Close">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+      </button>
+    </header>
+
+    <div class="cns-body">
+      <p class="cns-group-label">For this channel</p>
+
+      <div class="cns-options" role="radiogroup" aria-labelledby="cns-title">
+        @for (opt of options; track opt.value) {
+          <button type="button" class="cns-option" role="radio"
+                  [attr.aria-checked]="picked() === opt.value"
+                  [class.is-picked]="picked() === opt.value"
+                  (click)="pick(opt.value)">
+            <span class="cns-option-text">
+              <span class="cns-option-label">{{ opt.label }}</span>
+              <span class="cns-option-hint">{{ opt.hint }}</span>
+            </span>
+            <!-- A check mark, not just a highlight: the selected row must survive greyscale. -->
+            <span class="cns-check" aria-hidden="true">
+              @if (picked() === opt.value) {
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+              }
+            </span>
+          </button>
+        }
+      </div>
+
+      <!-- Mute is separate from level: it also hides the badge and sinks the channel in the list. -->
+      <button type="button" class="cns-mute" (click)="toggleMute()" [attr.aria-pressed]="pickedMuted()">
+        <span class="cns-option-text">
+          <span class="cns-option-label">Mute channel</span>
+          <span class="cns-option-hint">Hide the badge and move it to the bottom of the list.</span>
+        </span>
+        <span class="switch" aria-hidden="true">
+          <span class="switch-track" [class.is-on]="pickedMuted()"></span>
+        </span>
+      </button>
+    </div>
+
+    <footer class="cns-foot">
+      <button type="button" class="btn-secondary" (click)="close.emit()">Cancel</button>
+      <button type="button" class="btn-primary" (click)="save()" [disabled]="saving()">
+        {{ saving() ? 'Saving…' : 'Save' }}
+      </button>
+    </footer>
+
+  </div>
+</div>

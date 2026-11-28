@@ -14,6 +14,11 @@ public sealed class NotificationConfiguration : IEntityTypeConfiguration<UserNot
         builder.HasKey(n => n.Id);
         builder.Property(n => n.Type).HasConversion<int>();
         builder.Property(n => n.Preview).HasMaxLength(280);
+        // Only reminders set this; nothing queries by it, so it needs no index.
+        builder.Property(n => n.OccursAtUtc);
+        // Filtered on every list, but only a small minority of rows are ever set — the existing
+        // (UserId, CreatedAt) index already narrows enough.
+        builder.Property(n => n.SnoozedUntil);
 
         // Hot path: unread list per user.
         builder.HasIndex(n => new { n.UserId, n.CreatedAt });

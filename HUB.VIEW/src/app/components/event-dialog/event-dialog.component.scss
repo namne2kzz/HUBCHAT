@@ -1,0 +1,211 @@
+// Dialog chrome (.dialog-backdrop/.dialog-panel/.dialog-header/.dialog-body/.dialog-footer,
+// .field, .field-label, .field-input, .btn-primary, .btn-secondary, .icon-btn) is global —
+// see styles.css. Only what this dialog adds lives here.
+:host { display: contents; }
+
+// Start/end side by side; stacks on a narrow panel so the two date inputs stay usable.
+.field-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.6rem;
+
+  @media (max-width: 520px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.field-textarea {
+  resize: vertical;
+  min-height: 4.5rem;
+  font-family: inherit;
+  line-height: 1.45;
+}
+
+.checkbox-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+  cursor: pointer;
+  user-select: none;
+
+  input { accent-color: var(--accent-text); cursor: pointer; }
+}
+
+.field-error {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--danger-text);
+}
+
+.color-row {
+  display: flex;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+
+.color-swatch {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.65rem;
+  height: 1.65rem;
+  border-radius: 999px;
+  border: 2px solid transparent;
+  cursor: pointer;
+  padding: 0;
+  // The fill is the colour; the tick rides on top in a contrasting ink.
+  background: var(--evt-fg, var(--bg-active));
+  color: var(--bg-surface);
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.12) inset;
+
+  &.is-selected { border-color: var(--text-primary); }
+}
+
+// Event colour tokens live in styles/theme.css; .evt-<token> sets --evt-fg, which the
+// swatch fills with. One source for the calendar and the picker.
+
+.footer-spacer { flex: 1; }
+
+// ── Title: the biggest field on the form ────────────────────────────────────
+.evt-title-input {
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+
+// ── Timezone note under the time fields ─────────────────────────────────────
+.evt-tz {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: -0.2rem 0 0;
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+
+.field-input.is-invalid {
+  border-color: var(--danger-border);
+}
+
+// The phone-only header Save/back and the in-body Delete are hidden on desktop.
+.evt-header-back,
+.evt-header-save,
+.evt-mobile-delete { display: none; }
+
+// ── Phone: a full-screen grouped form, Save in the header ───────────────────
+@media (max-width: 767px) {
+  .evt-panel {
+    width: 100%;
+    max-width: none;
+    height: 100dvh;
+    max-height: none;
+    border-radius: 0;
+    border: none;
+    /* .dialog-panel's 1rem margin centres a dialog on desktop; full-screen it just inset the
+       panel 16px on each side. */
+    margin: 0;
+    /* The body scrolls, not the panel — the header has to stay put while the form moves. */
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* Only this scrolls, so Save in the header is always reachable. */
+  .dialog-body {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    /* Clear of the home indicator, so Delete is not half under it. */
+    padding-bottom: calc(1.5rem + env(safe-area-inset-bottom, 0px));
+  }
+
+  .dialog-header { gap: 8px; }
+  .evt-header-back { display: inline-flex; }
+  .evt-header-save { display: inline-flex; height: 36px; padding: 0 0.9rem; }
+  .evt-header-close { display: none; }
+  .dialog-title { flex: 1; min-width: 0; text-align: center; }
+
+  // Delete sits at the end of the body, a full scroll away from Save.
+  .evt-mobile-delete {
+    display: flex;
+    width: 100%;
+    margin-top: 1.5rem;
+  }
+
+  /* Grouped-list look (spec page 9, note 6): each field becomes an inset card with its label
+     above it in muted caps, so the form reads as sections rather than one long column of
+     identical rows. Done in CSS rather than by wrapping the fields, because they sit inside
+     several @if branches and new wrappers would have to be repeated in each. */
+  .dialog-body > .field,
+  .dialog-body > .evt-times,
+  .dialog-body > .field-row {
+    padding: 10px 12px;
+    background: var(--bg-surface-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+  }
+
+  .field-label {
+    font-size: var(--fs-label);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+  }
+
+  /* The input already sits in a card, so a second border inside it reads as a box in a box. */
+  .dialog-body > .field > .field-input,
+  .dialog-body > .field-row .field-input {
+    background: transparent;
+    border-color: transparent;
+    padding-left: 0;
+    padding-right: 0;
+  }
+
+  // The desktop footer duplicates what the header and the body already offer.
+  .evt-footer { display: none; }
+
+  .color-swatch { width: var(--touch); height: var(--touch); }
+}
+
+/* ── Date + time span (spec page 9, note 2) ───────────────────────────────── */
+/* The date reads as words under its input; the times sit on one line as a span. */
+.evt-day-label {
+  margin: 4px 0 0;
+  font-size: var(--fs-label);
+  color: var(--text-muted);
+}
+
+.evt-times {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.evt-time-field { flex: 0 0 auto; }
+
+/* Narrow: a time input holds "23:36", not a date. */
+.evt-time-input { width: 7.5rem; }
+
+.evt-times-arrow {
+  /* Aligned with the inputs, not their labels. */
+  padding-bottom: 9px;
+  color: var(--text-muted);
+  font-size: var(--fs-body);
+}
+
+.evt-times-tz {
+  padding-bottom: 10px;
+  margin-left: 2px;
+  font-size: var(--fs-label);
+  color: var(--text-muted);
+}
+
+@media (max-width: 480px) {
+  /* The arrow is decoration; at this width the labels carry the meaning. */
+  .evt-times-arrow { display: none; }
+  .evt-time-field  { flex: 1 1 40%; }
+  .evt-time-input  { width: 100%; }
+  .evt-times-tz    { flex: 1 0 100%; padding-bottom: 0; }
+}

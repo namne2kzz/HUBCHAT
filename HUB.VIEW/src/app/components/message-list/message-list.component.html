@@ -13,9 +13,21 @@
       <div class="bubble-date-sep"><span>{{ row.dateLabel }}</span></div>
     }
 
+    <!-- ── Unread divider — marks where reading left off ──────────────── -->
+    @if (row.isFirstUnread) {
+      <div class="bubble-new-sep" id="new-divider"><span>New</span></div>
+    }
+
     <!-- ── OTHERS (left) ──────────────────────────────────────────────── -->
     @if (!row.isOwn) {
       <div class="bubble-row bubble-row-them animate-msg-in"
+           [class.has-menu]="menuFor() === row.msg.id"
+           (contextmenu)="onContextMenu($event, row.msg.id)"
+           (click)="onBubbleTap($event, row.msg.id)"
+           (pointerdown)="onPressStart($event, row.msg.id)"
+           (pointerup)="clearPress()"
+           (pointercancel)="clearPress()"
+           (pointermove)="onPressMove($event)"
            [attr.id]="'msg-' + row.msg.id"
            [class.bubble-row-first]="row.showHeader"
            [class.bubble-row-continued]="!row.showHeader"
@@ -78,6 +90,13 @@
     <!-- ── OWN (right) ────────────────────────────────────────────────── -->
     @if (row.isOwn) {
       <div class="bubble-row bubble-row-me animate-msg-in"
+           [class.has-menu]="menuFor() === row.msg.id"
+           (contextmenu)="onContextMenu($event, row.msg.id)"
+           (click)="onBubbleTap($event, row.msg.id)"
+           (pointerdown)="onPressStart($event, row.msg.id)"
+           (pointerup)="clearPress()"
+           (pointercancel)="clearPress()"
+           (pointermove)="onPressMove($event)"
            [attr.id]="'msg-' + row.msg.id"
            [class.bubble-row-first]="row.showHeader"
            [class.bubble-row-continued]="!row.showHeader"
@@ -102,6 +121,7 @@
               <ng-container *ngTemplateOutlet="quoteTpl; context: { $implicit: row }" />
               @if (row.msg.body) {
                 <div class="bubble bubble-me"
+                     [class.bubble-failed]="row.sendState === 'failed'"
                      [class.bubble-first]="row.showHeader"
                      [class.bubble-continued]="!row.showHeader"
                      [class.bubble-last]="!row.isContinued"
@@ -121,8 +141,22 @@
             <ng-container *ngTemplateOutlet="reactionsTpl; context: { $implicit: row }" />
             <ng-container *ngTemplateOutlet="threadTpl; context: { $implicit: row }" />
           }
-          @if (row.msg.id === seenMessageId()) {
-            <span class="bub-seen">Seen</span>
+          @if (row.sendState === 'sending') {
+            <span class="bub-status">Sending…</span>
+          } @else if (row.sendState === 'queued') {
+            <span class="bub-status">
+              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+              Queued — will send when online
+            </span>
+          } @else if (row.sendState === 'failed') {
+            <span class="bub-status bub-status-failed">
+              Not sent
+              <button type="button" class="bub-status-action" (click)="retrySend.emit(row.msg.id)">Retry</button>
+              <span aria-hidden="true">·</span>
+              <button type="button" class="bub-status-action" (click)="discardSend.emit(row.msg.id)">Discard</button>
+            </span>
+          } @else if (row.msg.id === seenMessageId()) {
+            <span class="bub-status">Seen</span>
           }
         </div>
       </div>
@@ -137,12 +171,24 @@
   }
 
   @if (!atBottom()) {
-    <button class="scroll-bottom-fab" (click)="scrollToBottom()" title="Jump to latest" aria-label="Jump to latest">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-           stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M12 5v14M19 12l-7 7-7-7"/>
-      </svg>
-    </button>
+    @if (newCount(); as n) {
+      <button class="scroll-bottom-fab scroll-bottom-fab-new" (click)="jumpToNew()"
+              [title]="n + ' new message' + (n === 1 ? '' : 's')"
+              [attr.aria-label]="n + ' new message' + (n === 1 ? '' : 's') + ', jump to the first one'">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 5v14M19 12l-7 7-7-7"/>
+        </svg>
+        <span>{{ n }} new</span>
+      </button>
+    } @else {
+      <button class="scroll-bottom-fab" (click)="scrollToBottom()" title="Jump to latest" aria-label="Jump to latest">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 5v14M19 12l-7 7-7-7"/>
+        </svg>
+      </button>
+    }
   }
 
 </div>
@@ -185,6 +231,14 @@
                 <button type="button" class="msg-menu-item" role="menuitem" (click)="pickReply(row.msg.id)">
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 17 4 12 9 7"/><path d="M20 18v-2a4 4 0 0 0-4-4H4"/></svg>
                   <span>Reply</span>
+                  <kbd class="msg-menu-key">R</kbd>
+                </button>
+                <!-- The only way to START a thread: the summary link below a message appears
+                     once it already has replies, so without this nothing could be threaded. -->
+                <button type="button" class="msg-menu-item" role="menuitem" (click)="pickThread(row.msg.id)">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
+                  <span>Reply in thread</span>
+                  <kbd class="msg-menu-key">T</kbd>
                 </button>
                 <button type="button" class="msg-menu-item" role="menuitem" (click)="pickForward(row.msg.id)">
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 17 20 12 15 7"/><path d="M4 18v-2a4 4 0 0 1 4-4h12"/></svg>
@@ -199,6 +253,7 @@
                 <button type="button" class="msg-menu-item" role="menuitem" (click)="startEdit(row)">
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
                   <span>Edit message</span>
+                  <kbd class="msg-menu-key">E</kbd>
                 </button>
               }
               @if (row.canDelete) {
@@ -238,7 +293,7 @@
   @if (row.msg.attachments?.length) {
     <div class="bub-attachments" [class.bub-attachments-me]="row.isOwn">
       @for (a of row.msg.attachments; track a.id) {
-        <app-attachment-view [attachment]="a" />
+        <app-attachment-view [attachment]="a" [siblings]="imagesOf(row.msg)" />
       }
     </div>
   }

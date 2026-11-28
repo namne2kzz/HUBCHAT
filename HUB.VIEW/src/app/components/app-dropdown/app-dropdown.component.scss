@@ -1,0 +1,68 @@
+:host { display: block; }
+
+/* Matches .field-input, so a dropdown sits in a form without looking like a different control. */
+.dd-trigger {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  width: 100%;
+  padding: 0.45rem 0.7rem;
+  font: inherit;
+  font-size: 0.875rem;
+  text-align: left;
+  color: var(--text-primary);
+  background: var(--bg-surface-2);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: border-color var(--dur-fast) var(--ease-out),
+              box-shadow var(--dur-fast) var(--ease-out);
+
+  &:hover { border-color: var(--text-muted); }
+  &:focus-visible {
+    outline: none;
+    border-color: var(--accent-text);
+    box-shadow: 0 0 0 3px var(--accent-soft);
+  }
+}
+
+.dd-value { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dd-caret { color: var(--text-muted); flex-shrink: 0; }
+
+/* A raised layer: --bg-surface plus a shadow, like every other floating surface in the app. */
+.dd-list {
+  position: fixed;
+  z-index: 90;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-lg);
+}
+
+.dd-option {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 8px 10px;
+  font-size: 0.875rem;
+  color: var(--text-primary);
+  border-radius: 6px;
+  cursor: pointer;
+
+  /* One highlight for both hover and keyboard, so the two never disagree on screen. */
+  &.is-active { background: var(--bg-hover); }
+  &.is-selected { font-weight: 600; }
+}
+
+.dd-option-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dd-tick { color: var(--accent-text); flex-shrink: 0; }
+
+@media (pointer: coarse) {
+  .dd-trigger { min-height: var(--touch); }
+  .dd-option { min-height: var(--touch); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dd-trigger { transition: none; }
+}

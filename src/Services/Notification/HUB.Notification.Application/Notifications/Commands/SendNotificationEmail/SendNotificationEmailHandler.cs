@@ -24,6 +24,7 @@ public sealed class SendNotificationEmailHandler(IEmailSender email) : IRequestH
     {
         NotificationType.Mention       => "You were mentioned",
         NotificationType.DirectMessage => "New direct message",
+        NotificationType.EventReminder => "Upcoming event",
         _                              => "New notification",
     };
 }

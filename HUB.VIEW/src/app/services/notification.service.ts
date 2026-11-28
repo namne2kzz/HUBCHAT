@@ -43,6 +43,22 @@ export class NotificationService {
   }
 
   /** Marks all notifications as read (POST /read-all). */
+  /**
+   * Hides a notification for a while; it comes back as unread when the time is up
+   * (POST /notifications/{id}/snooze).
+   * @param id Notification id.
+   * @param minutes How long to snooze for.
+   * @returns Completes on success.
+   */
+  snooze(id: string, minutes: number): Observable<void> {
+    return this.http.post<void>(`${this.apiUrl}/${id}/snooze`, { minutes });
+  }
+
+  /** Drops a notification from the local list (after snoozing it). @param id Notification id. */
+  removeLocally(id: string): void {
+    this.notifications.update(list => list.filter(n => n.id !== id));
+  }
+
   markAllRead(): Observable<void> {
     return this.http.post<void>(`${this.apiUrl}/read-all`, {}).pipe(
       tap(() => this.unreadCount.set(0))

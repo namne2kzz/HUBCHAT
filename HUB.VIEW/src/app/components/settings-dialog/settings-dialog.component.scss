@@ -8,17 +8,51 @@
 
 /* Same shell as every other dialog: --bg-sidebar, --border-strong, --radius, --shadow-lg. */
 .sd-dialog {
-  position: fixed; top: 50%; left: 50%;
-  transform: translate(-50%, -50%);
+  /* Both edges anchored, so the resize corner tracks the cursor 1:1 in both directions.
+     translate(-50%,-50%) and margin:auto each keep the *centre* fixed instead, which moved
+     the opposite edge by half of every drag — measured at 130px off on a 260px pull.
+     `left` is the centred position worked out up front: half the leftover space beside an
+     860px box. It must repeat the same width, hence the shared custom property. */
+  /* 860, not 720: the notifications pane puts a time window and seven days on one line, and
+     720 made that wrap. 92vw keeps it inside a small laptop screen. */
+  --sd-w: min(92vw, 860px);
+  position: fixed;
+  top: max(24px, 7vh);
+  left: calc((100vw - var(--sd-w)) / 2);
   z-index: 71;
-  width: min(92vw, 520px);
-  max-height: 86vh;
+  width: var(--sd-w);
+  height: min(86vh, 600px);
+  /* resize needs an explicit size to grow from, so height is set rather than max-height.
+     Floor it above the tab rail (148px) + a usable pane; ceiling at the viewport. */
+  min-width: 360px; min-height: 320px;
+  /* Ceiling leaves the same gap at the bottom as `top` does above, so a dialog dragged to
+     full height does not run under the viewport edge. */
+  max-width: 96vw; max-height: calc(100vh - max(48px, 14vh));
+  resize: both;
   display: flex; flex-direction: column;
-  background: var(--bg-sidebar);
+  background: var(--bg-surface);
   border: 1px solid var(--border-strong);
   border-radius: var(--radius);
   box-shadow: var(--shadow-lg);
-  overflow: hidden;
+  /* `resize` is ignored on overflow:hidden, so the clipping that rounds the rail's corners
+     moves down to .sd-split. The panes scroll themselves, so this never actually scrolls. */
+  overflow: auto;
+}
+
+/* The native resize handle is a faint OS glyph that disappears on the dark theme, so draw
+   two diagonal ticks over it. pointer-events:none keeps the real handle grabbable. */
+.sd-dialog::after {
+  content: '';
+  /* absolute, not a flex item: .sd-dialog is a column flex container, so a floated
+     pseudo-element would take a row of its own. position:fixed makes it the containing block. */
+  position: absolute;
+  bottom: 3px; right: 3px;
+  width: 11px; height: 11px;
+  pointer-events: none;
+  background:
+    linear-gradient(135deg, transparent 45%, var(--text-muted) 45%, var(--text-muted) 58%, transparent 58%),
+    linear-gradient(135deg, transparent 72%, var(--text-muted) 72%, var(--text-muted) 85%, transparent 85%);
+  opacity: .55;
 }
 
 .sd-head { flex-shrink: 0; }
@@ -30,20 +64,82 @@
   &:hover { background: var(--bg-hover); color: var(--text-primary); }
 }
 
-.sd-body {
+/* Rail + pane. The rail is fixed width so switching tabs never shifts the content column. */
+.sd-split {
   flex: 1; min-height: 0;
-  overflow-y: auto;
-  padding: 4px 16px 16px;
+  display: grid;
+  grid-template-columns: 148px 1fr;
+  /* Clips the rail to the dialog's bottom corners — the job .sd-dialog's overflow:hidden
+     did before `resize` took it over. */
+  overflow: hidden;
+  border-radius: 0 0 var(--radius) var(--radius);
 }
 
-/* Group heading, not a boxed section: groups are separated by space and a hairline,
-   so the dialog does not become a stack of grey rectangles. */
-.sd-group-label {
-  margin: 14px 2px 2px;
-  font-size: 0.68rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase;
-  color: var(--text-muted);
+.sd-tabs {
+  display: flex; flex-direction: column; gap: 2px;
+  padding: 10px 8px;
+  border-right: 1px solid var(--border);
+  overflow-y: auto;
 }
-.sd-group-label:first-child { margin-top: 8px; }
+
+/* Group heading: quiet, so it separates without competing with the rows it labels. */
+.sd-tabs-group {
+  margin: 10px 10px 3px;
+  font-size: var(--fs-label);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+
+  &:first-child { margin-top: 0; }
+}
+
+.sd-tab {
+  display: flex; align-items: center; gap: 8px;
+  text-align: left;
+  padding: 7px 10px;
+  border: none; border-radius: 7px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 0.82rem; font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+
+  &:hover { background: var(--bg-hover); color: var(--text-primary); }
+  &.is-active { background: var(--bg-active); color: var(--accent-text); }
+  &:focus-visible { outline: 2px solid var(--accent-text); outline-offset: -2px; }
+}
+
+.sd-body {
+  min-height: 0;
+  overflow-y: auto;
+  padding: 10px 16px 16px;
+  /* A column, so a pane's action row can be pushed to the bottom edge with margin-top: auto
+     instead of floating wherever its content happens to end. */
+  display: flex;
+  flex-direction: column;
+}
+
+/* Narrow screens: rail becomes a horizontal strip above the pane, so neither column
+   gets squeezed below a usable width. */
+@media (max-width: 520px) {
+  /* Touch has no resize corner to grab, and at this width the dialog already fills the
+     screen, so give the space back to the panes. */
+  .sd-dialog {
+    resize: none; min-width: 0;
+    --sd-w: 96vw;
+    top: 4vh; height: 92vh; max-height: 92vh;
+  }
+
+  .sd-split { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+
+  .sd-tabs {
+    flex-direction: row;
+    border-right: none;
+    border-bottom: 1px solid var(--border);
+    overflow-x: auto;
+  }
+}
 
 .sd-row-group {
   padding: 10px 2px;
@@ -68,4 +164,386 @@
 
   &:hover { color: var(--text-primary); }
   &.is-selected { background: var(--accent); color: var(--accent-contrast); }
+}
+
+/* ════════════════════════════════════════════════════════════════════════════
+   Screen spec 11 / 12 / 13
+   ════════════════════════════════════════════════════════════════════════════ */
+
+.sd-group-label {
+  margin: 0 0 8px;
+  font-size: 0.72rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+/* Segmented controls fill the pane width here — the options are peers, so equal widths
+   stop the longest label making its option look like the primary one. */
+.sd-segmented { display: flex; width: 100%; }
+.sd-segmented .segmented-opt { flex: 1; text-align: center; }
+
+.sd-banner { margin-bottom: 14px; border-radius: var(--radius-sm); border-bottom: none; }
+.sd-banner-btn { height: 26px; padding: 0 10px; font-size: 0.78rem; color: inherit; border-color: currentColor; border-radius: 999px; }
+
+/* An inline "go there" inside a sentence, not a button that looks clickable on its own. */
+.settings-inline-link {
+  font: inherit; color: var(--accent-text);
+  background: none; border: none; padding: 0; cursor: pointer;
+  text-decoration: underline;
+}
+
+/* ── Quiet hours ──────────────────────────────────────────────────────────── */
+.sd-tab-icon { flex-shrink: 0; opacity: 0.85; }
+
+/* The whole schedule on one line: from, to, then the seven days. */
+.quiet-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+/* The input and its moon share one bordered box, so the icon reads as part of the field. */
+.quiet-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px;
+  height: 32px;
+  background: var(--bg-surface-2);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+
+  input {
+    width: 44px;
+    padding: 0;
+    font: inherit;
+    font-size: 0.82rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--text-primary);
+    background: transparent;
+    border: none;
+    outline: none;
+  }
+}
+.quiet-moon { color: var(--text-muted); flex-shrink: 0; }
+.quiet-arrow { color: var(--text-muted); font-size: 0.82rem; }
+
+.quiet-days { display: inline-flex; gap: 4px; margin-left: 4px; }
+
+/* Circles, not the shared .chip: a day is one letter, so a pill sized to its text would be
+   nearly square anyway and the row read as seven ragged rectangles. */
+.quiet-day {
+  width: 28px; height: 28px;
+  display: inline-flex; align-items: center; justify-content: center;
+  flex-shrink: 0;
+  font: inherit;
+  font-size: 0.74rem; font-weight: 600;
+  color: var(--text-muted);
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background .12s, color .12s, border-color .12s;
+
+  &:hover { color: var(--text-primary); border-color: var(--border-strong); }
+  &.is-active {
+    color: var(--accent-contrast);
+    background: var(--accent);
+    border-color: transparent;
+  }
+}
+
+/* ── Pause ────────────────────────────────────────────────────────────────── */
+/* One row of chips. These were cards for a while because each held a label ABOVE an "until
+   16:52" line, which .chip's fixed 28px could not stack. The time is back, but beside the
+   label rather than under it, so the tag still fits its one line. */
+.mute-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.mute-until {
+  margin-left: 5px;
+  font-weight: 500;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Mobile: the spec draws this as a sheet of full-width rows, label left and time right,
+   which is also what a 393px screen has room for. */
+@media (max-width: 767px) {
+  .mute-presets {
+    flex-direction: column;
+    gap: 2px;
+  }
+  .mute-presets .chip {
+    width: 100%;
+    height: auto;
+    min-height: var(--touch);
+    justify-content: space-between;
+    border-radius: var(--radius-sm);
+  }
+  .mute-until { margin-left: auto; }
+}
+
+.sd-resume { margin-top: 8px; }
+
+/* ── Theme cards (spec 12.1) ──────────────────────────────────────────────── */
+.theme-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.theme-card {
+  display: flex; flex-direction: column; align-items: stretch; gap: 7px;
+  padding: 8px; cursor: pointer;
+  background: transparent;
+  border: 1px solid var(--border); border-radius: var(--radius);
+  transition: border-color var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out);
+
+  &:hover { background: var(--bg-hover); }
+  &.is-selected { border-color: var(--accent); background: var(--accent-subtle); }
+}
+.theme-card-label { font-size: 0.78rem; font-weight: 600; color: var(--text-primary); }
+
+/* A miniature of the app rather than an icon: the choice is about how it looks. */
+.theme-preview {
+  display: flex; flex-direction: column; gap: 4px; justify-content: flex-start;
+  height: 48px; padding: 6px;
+  border-radius: var(--radius-sm); border: 1px solid var(--border);
+  overflow: hidden;
+}
+.theme-preview-bar  { height: 6px; width: 60%; border-radius: 3px; background: var(--accent); }
+.theme-preview-line { height: 5px; width: 85%; border-radius: 3px; opacity: 0.45; }
+
+/* The only hardcoded colours in the app, and necessarily so: a swatch has to show the theme
+   you are NOT in, which by definition no current-theme token can express. Values mirror
+   --nx-bg-canvas / --nx-text-primary from styles/theme.css. */
+.theme-preview-light { background: #ffffff; .theme-preview-line { background: #14161a; } }
+.theme-preview-dark  { background: #15171b; .theme-preview-line { background: #edeef0; } }
+/* Split down the middle, because "System" is literally whichever of the two the OS says. */
+.theme-preview-system {
+  background: linear-gradient(110deg, #ffffff 0 50%, #15171b 50% 100%);
+  .theme-preview-line { background: linear-gradient(110deg, #14161a 0 50%, #edeef0 50% 100%); }
+}
+
+.preview-line { color: var(--text-primary); }
+
+/* ── Time & date preview ──────────────────────────────────────────────────── */
+.sd-preview-value {
+  margin: 0 0 4px;
+  font-size: 1.05rem; font-weight: 600; color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── About ────────────────────────────────────────────────────────────────── */
+.sd-about-head { display: flex; align-items: center; gap: 12px; }
+.sd-about-mark {
+  display: flex; align-items: center; justify-content: center;
+  width: 44px; height: 44px; flex-shrink: 0;
+  font-size: 1.2rem; font-weight: 800;
+  color: var(--accent-contrast); background: var(--accent-gradient);
+  border-radius: var(--radius);
+}
+.sd-about-name { margin: 0; font-size: 1rem; font-weight: 700; color: var(--text-primary); }
+
+/* ── Mobile: full screen, grouped list (spec 13) ──────────────────────────── */
+@media (max-width: 767px) {
+  .sd-dialog {
+    --sd-w: 100vw;
+    top: 0; left: 0;
+    width: 100vw; height: 100dvh;
+    max-width: 100vw; max-height: 100dvh;
+    border: none; border-radius: 0;
+    resize: none;
+    /* The resize glyph is meaningless on a full-screen sheet. */
+    &::after { display: none; }
+  }
+
+  /* Tabs become a horizontal strip above the pane — a left rail would eat the width. */
+  .sd-split { flex-direction: column; }
+  .sd-tabs {
+    flex-direction: row;
+    width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+    border-right: none;
+    border-bottom: 1px solid var(--border);
+    &::-webkit-scrollbar { display: none; }
+  }
+  .sd-tab { flex-shrink: 0; min-height: var(--touch); }
+
+  /* A group heading only groups things stacked under it. In a horizontal strip it sits
+     between two tabs and reads as another tab, so it goes — visually. It stays in the
+     accessibility tree, where the grouping still holds. */
+  .sd-tabs-group {
+    position: absolute;
+    width: 1px; height: 1px;
+    margin: -1px; padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  /* iOS-style grouped list: each group is a card, each row at least 56px. */
+  .sd-row-group {
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 12px;
+    margin-bottom: 14px;
+  }
+  .settings-row { min-height: 56px; }
+
+  .theme-cards { grid-template-columns: repeat(3, 1fr); }
+  .quiet-day { width: var(--touch); height: var(--touch); }
+}
+
+/* ── Accent picker ────────────────────────────────────────────────────────── */
+.accent-row { display: flex; flex-wrap: wrap; gap: 8px; }
+
+.accent-chip {
+  display: flex; align-items: center; gap: 7px;
+  padding: 6px 11px 6px 7px;
+  font-family: inherit; font-size: 0.8rem; font-weight: 600;
+  color: var(--text-secondary);
+  background: transparent;
+  border: 1px solid var(--border); border-radius: 999px;
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease-out),
+              border-color var(--dur-fast) var(--ease-out),
+              color var(--dur-fast) var(--ease-out);
+
+  &:hover { background: var(--bg-hover); color: var(--text-primary); }
+  &.is-selected { color: var(--text-primary); border-color: var(--accent); background: var(--bg-active); }
+}
+
+/* The swatch is a literal colour sample, so it is the one place a hard-coded hex is
+   correct: it must show the hue you are NOT currently using. */
+.accent-swatch {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 20px; height: 20px; flex-shrink: 0;
+  border-radius: 999px;
+  /* White tick on every swatch: all five are dark enough to carry it (5.0:1 or better). */
+  color: #FFFFFF;
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.12);
+}
+.accent-name { line-height: 1; }
+
+@media (pointer: coarse) {
+  .accent-chip { min-height: var(--touch); padding: 6px 14px 6px 8px; }
+}
+
+/* ── Status pane ───────────────────────────────────────────────────────────
+   Ported verbatim from the former custom-status dialog, which this pane replaces:
+   the controls are unchanged, only their home moved. */
+.cs-row {
+  display: flex; align-items: center; gap: 8px;
+  border: 1px solid var(--border-strong); border-radius: 10px;
+  padding: 4px 6px; background: var(--bg-surface-2);
+  margin-top: 8px;
+
+  &:focus-within { border-color: var(--accent-text); }
+}
+.cs-emoji {
+  width: 40px; text-align: center; font-size: 1.15rem;
+  border: none; background: transparent; outline: none;
+}
+.cs-text {
+  flex: 1; min-width: 0;
+  border: none; background: transparent; outline: none;
+  color: var(--text-primary); font-size: 0.9rem;
+}
+
+.cs-palette { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+/* Transparent by default: painting each tile --bg-surface drew 12 pale squares on the surface. */
+.cs-palette-btn {
+  width: 34px; height: 34px; border-radius: 8px; font-size: 1.05rem;
+  border: 1px solid transparent; background: transparent; cursor: pointer;
+
+  &:hover { background: var(--bg-hover); }
+  &.is-selected { border-color: var(--accent-text); background: var(--accent-soft); }
+}
+
+.cs-select {
+  width: 100%; min-width: 0; margin-top: 8px;
+  border: 1px solid var(--border-strong); border-radius: 8px;
+  padding: 7px 10px; background: var(--bg-surface-2);
+  color: var(--text-primary); font-size: 0.85rem; outline: none;
+
+  &:focus { border-color: var(--accent-text); }
+}
+
+.cs-presets { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
+
+/* One wrapping row, not a column: six stacked rows pushed Clear status / Save below the fold,
+   and each suggestion is short enough to read as a chip. */
+.cs-presets-inline {
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 6px;
+
+  .cs-preset {
+    flex: 0 0 auto;
+    padding: 6px 10px;
+    border-color: var(--border);
+    border-radius: 999px;
+  }
+  .cs-preset-text { white-space: nowrap; }
+}
+.cs-preset {
+  display: flex; align-items: center; gap: 10px;
+  padding: 8px 10px; border-radius: 9px; cursor: pointer; text-align: left;
+  border: 1px solid transparent; background: transparent; color: var(--text-primary);
+
+  &:hover { background: var(--bg-hover); }
+}
+.cs-preset-emoji { font-size: 1.05rem; width: 22px; text-align: center; }
+.cs-preset-text { font-size: 0.86rem; }
+
+/* Clear sits away from Save, so the destructive one is not the easy mis-tap. */
+/* Pinned to the foot of the pane: Save belongs at the bottom edge, not halfway up with empty
+   space under it. The 12px floor keeps it off the content when the pane is full enough to scroll. */
+.sd-status-actions {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  margin-top: auto;
+  padding-top: 12px;
+}
+
+/* ── Tab strip arrows (mobile) ────────────────────────────────────────────
+   Desktop keeps the vertical rail, so the bar is a plain wrapper there and only earns
+   its arrows once the horizontal strip cannot hold every section. */
+.sd-tabs-bar { display: contents; }
+
+@media (max-width: 767px) {
+  .sd-tabs-bar {
+    display: flex;
+    align-items: stretch;
+    /* min-width: 0 belongs here, not just on the strip: as a grid item this defaults to
+       min-content, so the bar sized to its tabs (532px in a 440px dialog) and the strip
+       inside it never had to overflow — which is why the arrows never appeared. */
+    min-width: 0;
+    border-bottom: 1px solid var(--border);
+  }
+  /* The strip draws its own bottom border on desktop; here the bar owns it.
+     flex + min-width:0 so it is bound by the bar's width — without the floor it sized to its
+     content (532px in a 440px dialog) and never reported an overflow for the arrows to act on. */
+  .sd-tabs {
+    border-bottom: none;
+    flex: 1;
+    min-width: 0;
+  }
+
+  .sd-tabs-nav {
+    flex: 0 0 auto;
+    display: flex; align-items: center; justify-content: center;
+    width: 32px;
+    padding: 0;
+    color: var(--text-muted);
+    background: var(--bg-surface);
+    border: none;
+    cursor: pointer;
+
+    &:hover:not(:disabled) { color: var(--text-primary); }
+    /* Kept in place rather than hidden, so the strip does not shift at either end. */
+    &:disabled { opacity: 0.3; cursor: default; }
+  }
 }

@@ -27,6 +27,12 @@ export const routes: Routes = [
     canActivate: [authGuard, hubOrgRedirectGuard],
     children: [],
   },
+  {
+    path: 'calendar',
+    pathMatch: 'full',
+    canActivate: [authGuard, hubOrgRedirectGuard],
+    children: [],
+  },
   // ── Tenant-scoped app — workspace = organization; alias is the route prefix ────
   //    The open channel is app state (persisted), NOT in the URL — URL stays /{alias}/channels.
   {
@@ -45,6 +51,11 @@ export const routes: Routes = [
         path: 'notifications',
         loadComponent: () =>
           import('./pages/notifications-page/notifications-page.component').then(m => m.NotificationsPageComponent),
+      },
+      {
+        path: 'calendar',
+        loadComponent: () =>
+          import('./pages/calendar-page/calendar-page.component').then(m => m.CalendarPageComponent),
       },
     ],
   },

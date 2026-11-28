@@ -2,7 +2,10 @@
   display: flex;
   flex-direction: column;
   height: 100%;
-  width: 380px;
+  /* Gives width back to the chat as the window narrows instead of holding 380px and
+     squeezing it: 26vw hits the 300px floor at ~1150px wide and the 400px ceiling at ~1540px. */
+  width: clamp(300px, 26vw, 400px);
+  flex-shrink: 0;
   max-width: 100%;
   background: var(--bg-app);
   border-left: 1px solid var(--border);
@@ -32,3 +35,20 @@
 .thread-body { flex: 1; min-height: 0; overflow-y: auto; }
 .thread-composer { flex-shrink: 0; }
 .thread-readonly { padding: 12px 14px; color: var(--text-muted); font-size: 0.85rem; text-align: center; }
+
+/* "Also send to channel" sits under the reply box, where it is read just before sending. */
+.thread-also {
+  display: flex; align-items: center; gap: 7px;
+  padding: 4px 14px 10px;
+  font-size: 0.76rem; color: var(--text-secondary);
+  cursor: pointer;
+
+  input { accent-color: var(--accent); cursor: pointer; }
+  &:hover { color: var(--text-primary); }
+}
+
+/* Full-screen on a phone (spec page 18): the clamp's 300px floor left a 93px strip of the
+   conversation showing beside it on a 393px screen, so neither pane was usable. */
+@media (max-width: 767px) {
+  .thread-panel { width: 100%; }
+}

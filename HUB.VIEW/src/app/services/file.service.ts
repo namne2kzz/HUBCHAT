@@ -1,6 +1,6 @@
 import { inject, Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable, from, map, switchMap } from 'rxjs';
+import { Observable, map, switchMap } from 'rxjs';
 import { ConfigService } from '../core/services/config.service';
 import { CreateUploadTicketRequest, DownloadUrlDto, UploadTicketDto } from '../models/file.model';
 import { skipErrorToast } from '../core/http/http-context';
@@ -21,9 +21,15 @@ export class FileService {
    * @param file The file to upload.
    * @param workspaceId Owning workspace (repo) id.
    * @param channelId Channel the file is shared in.
-   * @returns Observable of the uploaded file id.
+   * @param onProgress Called with 0–100 as the bytes go up, so the card can show a percentage.
+   * @returns Observable of the uploaded file id. Unsubscribing aborts an upload in flight.
    */
-  upload(file: File, workspaceId: string, channelId: string): Observable<string> {
+  upload(
+    file: File,
+    workspaceId: string,
+    channelId: string,
+    onProgress?: (percent: number) => void,
+  ): Observable<string> {
     const body: CreateUploadTicketRequest = {
       workspaceId,
       channelId,
@@ -33,18 +39,43 @@ export class FileService {
     };
     return this.http.post<UploadTicketDto>(this.apiUrl, body).pipe(
       switchMap(ticket =>
-        from(fetch(ticket.uploadUrl, {
-          method:  'PUT',
-          body:    file,
-          headers: { 'Content-Type': file.type || 'application/octet-stream' },
-        })).pipe(
-          switchMap(res => {
-            if (!res.ok) throw new Error(`Upload failed (${res.status})`);
-            return this.http.post<void>(`${this.apiUrl}/${ticket.fileId}/complete`, {});
-          }),
+        this.putWithProgress(ticket.uploadUrl, file, onProgress).pipe(
+          switchMap(() => this.http.post<void>(`${this.apiUrl}/${ticket.fileId}/complete`, {})),
           map(() => ticket.fileId),
         )),
     );
+  }
+
+  /**
+   * PUTs the bytes straight to object storage, reporting progress.
+   *
+   * XMLHttpRequest rather than fetch or HttpClient: fetch exposes no upload progress at all, and the
+   * presigned URL must not carry the app's auth interceptors. Unsubscribing aborts the request, which
+   * is what the cancel button on an upload card does.
+   */
+  private putWithProgress(
+    url: string,
+    file: File,
+    onProgress?: (percent: number) => void,
+  ): Observable<void> {
+    return new Observable<void>(subscriber => {
+      const xhr = new XMLHttpRequest();
+      xhr.open('PUT', url, true);
+      xhr.setRequestHeader('Content-Type', file.type || 'application/octet-stream');
+
+      xhr.upload.onprogress = e => {
+        if (e.lengthComputable && onProgress) onProgress(Math.round((e.loaded / e.total) * 100));
+      };
+      xhr.onload = () => {
+        if (xhr.status >= 200 && xhr.status < 300) { onProgress?.(100); subscriber.next(); subscriber.complete(); }
+        else subscriber.error(new Error(`Upload failed (${xhr.status})`));
+      };
+      xhr.onerror = () => subscriber.error(new Error('Upload failed'));
+      xhr.onabort = () => subscriber.error(new Error('Upload cancelled'));
+      xhr.send(file);
+
+      return () => { if (xhr.readyState !== XMLHttpRequest.DONE) xhr.abort(); };
+    });
   }
 
   /**

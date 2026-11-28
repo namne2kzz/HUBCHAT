@@ -3,7 +3,9 @@
 
     <!-- Header -->
     <div class="dialog-header">
-      <h2 id="create-ch-title" class="dialog-title">Create a channel</h2>
+      <h2 id="create-ch-title" class="dialog-title">
+        {{ step() === 1 ? 'Create a channel' : 'Add members' }}
+      </h2>
       <button (click)="close.emit()" class="icon-btn" aria-label="Close">
         <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
           <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
@@ -11,78 +13,213 @@
       </button>
     </div>
 
-    <!-- Body -->
-    <div class="dialog-body">
+    <!-- Progress: both steps always visible, so the flow's length is known from the start.
+         aria-current marks the live one; the labels carry the meaning, the numbers alone would not. -->
+    <ol class="stepper" aria-label="Create channel progress">
+      <li class="stepper-step" [class.is-active]="step() === 1" [class.is-done]="step() === 2"
+          [attr.aria-current]="step() === 1 ? 'step' : null">
+        <span class="stepper-mark" aria-hidden="true">
+          @if (step() === 2) {
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>
+          } @else { 1 }
+        </span>
+        <span class="stepper-label">Channel</span>
+      </li>
+      <li class="stepper-line" aria-hidden="true"></li>
+      <li class="stepper-step" [class.is-active]="step() === 2"
+          [attr.aria-current]="step() === 2 ? 'step' : null">
+        <span class="stepper-mark" aria-hidden="true">2</span>
+        <span class="stepper-label">Members</span>
+      </li>
+    </ol>
 
-      <!-- Type picker -->
-      <div class="type-row">
-        <button (click)="setType(ChannelType.Public)"
-                [class.type-btn-active]="type() === ChannelType.Public"
-                class="type-btn">
-          <span class="type-icon">🌐</span>
-          <div>
-            <p class="type-label">Public</p>
-            <p class="type-desc">Anyone in the workspace can join</p>
-          </div>
-        </button>
-        <button (click)="setType(ChannelType.Private)"
-                [class.type-btn-active]="type() === ChannelType.Private"
-                class="type-btn">
-          <span class="type-icon">🔒</span>
-          <div>
-            <p class="type-label">Private</p>
-            <p class="type-desc">Invite-only, hidden from non-members</p>
-          </div>
-        </button>
-      </div>
+    <!-- ══ STEP 1: the channel itself ═══════════════════════════════════════ -->
+    @if (step() === 1) {
+      <div class="dialog-body">
 
-      <!-- Name -->
-      <div class="field">
-        <label class="field-label" for="ch-name">Channel name *</label>
-        <div class="name-wrap">
-          <span class="name-hash">#</span>
+        <!-- Name — the first decision, so it is first and holds focus on open. -->
+        <div class="field">
+          <label class="field-label" for="ch-name">Name</label>
+          <div class="name-wrap">
+            <span class="name-hash">#</span>
+            <input
+              id="ch-name"
+              type="text"
+              [ngModel]="name()"
+              (ngModelChange)="onNameInput($event)"
+              (blur)="onNameBlur()"
+              placeholder="release-v1"
+              [attr.maxlength]="MAX_NAME_LEN"
+              class="field-input name-input"
+              autocomplete="off"
+              autofocus
+              [attr.aria-invalid]="duplicate() ? 'true' : null"
+              [attr.aria-describedby]="duplicate() ? 'ch-name-dupe' : 'ch-name-hint'"
+              (keydown.enter)="next()"
+            />
+            <!-- Only near the limit: a count beside an empty field is a number without a question. -->
+            @if (showRemaining()) {
+              <span class="name-count" [class.is-low]="remaining() <= 5" aria-hidden="true">{{ remaining() }}</span>
+            }
+          </div>
+          @if (duplicate()) {
+            <p id="ch-name-dupe" class="field-error">A channel with this name already exists.</p>
+          } @else {
+            <p id="ch-name-hint" class="field-hint">
+              Lowercase letters and hyphens. For example: design-review
+            </p>
+          }
+        </div>
+
+        <!-- Hub — read-only: the "+" that opened this already chose it. -->
+        @if (hubName()) {
+          <div class="field">
+            <span class="field-label">Hub</span>
+            <p class="field-static">{{ hubName() }}</p>
+          </div>
+        }
+
+        <!-- Description -->
+        <div class="field">
+          <label class="field-label" for="ch-topic">
+            Description <span class="field-optional">(optional)</span>
+          </label>
           <input
-            id="ch-name"
+            id="ch-topic"
             type="text"
-            [ngModel]="name()"
-            (ngModelChange)="name.set($event)"
-            placeholder="e.g. sprint-42, design-review"
-            maxlength="100"
-            class="field-input name-input"
-            autocomplete="off"
-            (keydown.enter)="submit()"
+            [ngModel]="topic()"
+            (ngModelChange)="topic.set($event)"
+            placeholder="What is this channel for?"
+            maxlength="500"
+            class="field-input"
+            (keydown.enter)="next()"
           />
         </div>
+
+        <!-- Visibility: radio cards with their consequence spelled out, not a toggle. -->
+        <div class="field">
+          <span class="field-label" id="ch-vis-label">Visibility</span>
+          <div class="type-row" role="radiogroup" aria-labelledby="ch-vis-label">
+            <button type="button" role="radio" class="type-btn"
+                    [class.type-btn-active]="type() === ChannelType.Public"
+                    [attr.aria-checked]="type() === ChannelType.Public"
+                    (click)="setType(ChannelType.Public)">
+              <span class="type-icon">🌐</span>
+              <span class="type-text">
+                <span class="type-label">Public</span>
+                <span class="type-desc">Anyone in the hub can find and join</span>
+              </span>
+            </button>
+            <button type="button" role="radio" class="type-btn"
+                    [class.type-btn-active]="type() === ChannelType.Private"
+                    [attr.aria-checked]="type() === ChannelType.Private"
+                    (click)="setType(ChannelType.Private)">
+              <span class="type-icon">🔒</span>
+              <span class="type-text">
+                <span class="type-label">Private</span>
+                <span class="type-desc">Invite only</span>
+              </span>
+            </button>
+          </div>
+        </div>
+
+        @if (error()) {
+          <p class="dialog-error">{{ error() }}</p>
+        }
       </div>
 
-      <!-- Topic -->
-      <div class="field">
-        <label class="field-label" for="ch-topic">Topic <span class="field-optional">(optional)</span></label>
-        <input
-          id="ch-topic"
-          type="text"
-          [ngModel]="topic()"
-          (ngModelChange)="topic.set($event)"
-          placeholder="What's this channel about?"
-          maxlength="500"
-          class="field-input"
-          (keydown.enter)="submit()"
-        />
+      <div class="dialog-footer dialog-footer-split">
+        <p class="step-progress">Next: add members (optional)</p>
+        <div class="footer-actions">
+          <button (click)="close.emit()" class="btn-secondary">Cancel</button>
+          <button (click)="next()" class="btn-primary" [disabled]="!nameValid()">Next</button>
+        </div>
+      </div>
+    }
+
+    <!-- ══ STEP 2: who to add ═══════════════════════════════════════════════ -->
+    @if (step() === 2) {
+      <div class="dialog-body">
+
+        <!-- Picked people ride inside the search box, each with its own remove button. -->
+        <div class="people-search">
+          @for (u of selected(); track u.id) {
+            <span class="person-chip">
+              {{ u.name }}
+              <button type="button" class="person-chip-x" (click)="unpick(u.id)"
+                      [attr.aria-label]="'Remove ' + u.name">
+                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                     stroke-width="3" stroke-linecap="round" aria-hidden="true">
+                  <path d="M18 6L6 18M6 6l12 12"/>
+                </svg>
+              </button>
+            </span>
+          }
+          <input type="text" class="people-search-input" placeholder="Search people…"
+                 [value]="query()" (input)="onQueryInput($event)"
+                 autocomplete="off" aria-label="Search people" />
+        </div>
+
+        <p class="people-heading">Suggested</p>
+
+        @if (loadingPeople()) {
+          <div class="people-list" aria-busy="true">
+            <span class="sr-only">Loading people…</span>
+            @for (i of [1, 2, 3, 4]; track i) {
+              <div class="skeleton-row" aria-hidden="true">
+                <div class="skeleton skeleton-circle" style="width:30px;height:30px"></div>
+                <div class="skeleton-row-text">
+                  <div class="skeleton skeleton-line skeleton-w-60"></div>
+                  <div class="skeleton skeleton-line-sm skeleton-w-75"></div>
+                </div>
+              </div>
+            }
+          </div>
+        } @else if (candidates().length === 0) {
+          <p class="field-hint">{{ query() ? 'No match.' : 'No one else in this hub.' }}</p>
+        } @else {
+          <div class="people-list">
+            @for (u of candidates(); track u.id) {
+              <button type="button" class="person-row"
+                      [class.is-picked]="isSelected(u.id)"
+                      [attr.aria-pressed]="isSelected(u.id)"
+                      (click)="isSelected(u.id) ? unpick(u.id) : pick(u)">
+                <span class="avatar person-avatar" [class]="'avatar person-avatar ' + u.avatarClass">
+                  {{ u.name.charAt(0).toUpperCase() }}
+                </span>
+                <span class="person-info">
+                  <span class="person-name">{{ u.name }}</span>
+                  <span class="person-email">{{ u.email }}</span>
+                </span>
+                @if (isSelected(u.id)) {
+                  <svg class="person-check" width="15" height="15" viewBox="0 0 24 24" fill="none"
+                       stroke="currentColor" stroke-width="2.6" stroke-linecap="round"
+                       stroke-linejoin="round" aria-hidden="true">
+                    <path d="M20 6L9 17l-5-5"/>
+                  </svg>
+                }
+              </button>
+            }
+          </div>
+        }
+
+        @if (error()) {
+          <p class="dialog-error">{{ error() }}</p>
+        }
       </div>
 
-      @if (error()) {
-        <p class="dialog-error">{{ error() }}</p>
-      }
-    </div>
-
-    <!-- Footer -->
-    <div class="dialog-footer">
-      <button (click)="close.emit()" class="btn-secondary" [disabled]="loading()">Cancel</button>
-      <button (click)="submit()" class="btn-primary" [disabled]="loading() || !name().trim()">
-        @if (loading()) { <span class="spinner-sm"></span> }
-        Create channel
-      </button>
-    </div>
+      <div class="dialog-footer dialog-footer-split">
+        <button (click)="back()" class="btn-secondary" [disabled]="loading()">Back</button>
+        <div class="footer-actions">
+          <!-- Skippable (note 3): the channel is the point, the people are a bonus. -->
+          <button (click)="submit()" class="btn-secondary" [disabled]="loading()">Skip</button>
+          <button (click)="submit()" class="btn-primary" [disabled]="loading()">
+            @if (loading()) { <span class="spinner-sm"></span> }
+            {{ selected().length ? 'Create & add (' + selected().length + ')' : 'Create channel' }}
+          </button>
+        </div>
+      </div>
+    }
 
   </div>
 </div>

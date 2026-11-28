@@ -4,6 +4,7 @@ using HUB.Chat.Application.Channels.Commands.CreateChannel;
 using HUB.Chat.Application.Channels.Commands.JoinChannel;
 using HUB.Chat.Application.Channels.Commands.LeaveChannel;
 using HUB.Chat.Application.Channels.Commands.MarkRead;
+using HUB.Chat.Application.Channels.Commands.SetChannelNotifications;
 using HUB.Chat.Application.Channels.Commands.OpenDirectMessage;
 using HUB.Chat.Application.Channels.Commands.OpenGroupDm;
 using HUB.Chat.Application.Channels.Commands.ArchiveChannel;
@@ -92,6 +93,22 @@ public sealed class ChannelsController(ISender mediator, ICurrentUser currentUse
     public async Task<IActionResult> MarkRead(Guid id, [FromBody] MarkReadRequest request, CancellationToken ct)
     {
         await mediator.Send(new MarkReadCommand(id, currentUser.Id, request.ReadAt), ct);
+        return NoContent();
+    }
+
+    /// <summary>Sets the caller's own notification preferences for a channel.</summary>
+    /// <param name="id">Channel id.</param>
+    /// <param name="request">Level, mute flag and optional mute duration.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>204 on success.</returns>
+    [HttpPut("{id:guid}/notifications")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> SetNotifications(
+        Guid id, [FromBody] SetChannelNotificationsRequest request, CancellationToken ct)
+    {
+        await mediator.Send(
+            new SetChannelNotificationsCommand(id, request.Level, request.Muted, request.MuteMinutes, currentUser.Id),
+            ct);
         return NoContent();
     }
 

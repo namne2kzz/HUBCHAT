@@ -17,7 +17,7 @@
   /* Same tokens as every other dialog. The hex fallbacks here were from a different
      palette (#1a1d29 is blue-grey; this theme is warm neutral) and the token names all
      exist, so the fallbacks only ever fired as a wrong colour. */
-  background: var(--bg-sidebar);
+  background: var(--bg-surface);
   border: 1px solid var(--border-strong);
   border-radius: var(--radius);
   box-shadow: var(--shadow-lg);

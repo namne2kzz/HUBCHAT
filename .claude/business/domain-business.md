@@ -6,6 +6,7 @@
 
 | Ngày | Giờ | Title | Thay đổi |
 |------|-----|-------|----------|
+| 2026-11-21 | — | Thêm Calendar (Phase 1) | Khái niệm domain mới: `CalendarEvent` (lịch cá nhân hoặc lịch channel) + nhắc lịch trước. calendar-service (DB `hub_calendar`) publish `EventReminderDue` → notification-service → email + SignalR. Mirror `ChannelMember` từ chat-service qua integration event (pattern projection mới). |
 | 2026-08-01 | 20:17 | Khởi tạo document | Tạo tổng quan domain/business ban đầu cho HUB (chat/meeting add-on) |
 
 ---
@@ -26,6 +27,7 @@ Lớp **collaboration/communication** kiểu MS Teams của hệ sinh thái DASH
 | Presence *(P2)* | Redis TTL | online/away/typing/unread — không lưu RDBMS |
 | Notification *(P2)* | `Notification` | mention/DM/digest |
 | File *(P2)* | `FileObject` | metadata MinIO, presigned URL |
+| Lịch / Event | `CalendarEvent` | event có ghi chú + nhắc trước; `ChannelId == null` = lịch cá nhân, khác null = lịch của channel |
 | Meeting *(P4)* | `Meeting` | phòng họp, participant, recording (LiveKit) |
 
 ## 3. Luồng nghiệp vụ tổng (chat)
@@ -55,8 +57,9 @@ User login ở DASHBOARD (JWT HMAC dùng chung)
 - **Database-per-service**; không JOIN chéo — tham chiếu bằng id + pull/cache.
 - **Realtime tách khỏi business**: chat-service ghi DB + publish; realtime-service chỉ fan-out.
 - **Avatar** = CSS class (`AvatarClass`) pull từ DASHBOARD, không phải URL.
+- **Mirror membership qua event**: service cần biết "ai ở trong channel nào" mà không được JOIN sang `hub_chat` thì consume `ChannelMemberAdded`/`ChannelMemberRemoved` dựng bảng projection local (calendar-service làm vậy cho reminder scanner). Chỉ có data từ lúc service deploy — channel cũ cần backfill.
 
 ## 6. Danh sách feature document
 - [channels.dod.md](channels.dod.md) · [messages.dod.md](messages.dod.md) · [reactions.dod.md](reactions.dod.md) · [members.dod.md](members.dod.md)
-- [presence.dod.md](presence.dod.md) *(P2)* · [notifications.dod.md](notifications.dod.md) *(P2)* · [media.dod.md](media.dod.md) *(P2)* · [meeting.dod.md](meeting.dod.md) *(P4)*
+- [presence.dod.md](presence.dod.md) *(P2)* · [notifications.dod.md](notifications.dod.md) *(P2)* · [media.dod.md](media.dod.md) *(P2)* · [calendar.dod.md](calendar.dod.md) · [meeting.dod.md](meeting.dod.md) *(P4)*
 - [integration-dashboard.dod.md](integration-dashboard.dod.md) — SSO + pull DASHBOARD

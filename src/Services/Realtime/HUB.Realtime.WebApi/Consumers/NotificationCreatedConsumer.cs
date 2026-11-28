@@ -39,14 +39,15 @@ public sealed class NotificationCreatedConsumer(IHubContext<ChatHub> hub, IPrese
             {
                 notification = new
                 {
-                    id        = e.NotificationId,
-                    type      = e.Type,
-                    sourceId  = e.SourceId,
-                    channelId = e.ChannelId,
-                    byUserId  = e.ByUserId,
-                    preview   = e.Preview,
-                    isRead    = false,
-                    createdAt = e.CreatedAt,
+                    id          = e.NotificationId,
+                    type        = e.Type,
+                    sourceId    = e.SourceId,
+                    channelId   = e.ChannelId,
+                    byUserId    = e.ByUserId,
+                    preview     = e.Preview,
+                    isRead      = false,
+                    createdAt   = e.CreatedAt,
+                    occursAtUtc = e.OccursAtUtc,
                 },
             },
             ct);

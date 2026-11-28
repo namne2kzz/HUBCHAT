@@ -14,18 +14,90 @@
   </div>
 
   <!-- ── Tabs ───────────────────────────────────────────────────────────── -->
-  <div class="info-tabs">
-    <button class="info-tab" [class.info-tab-active]="tab() === 'about'" (click)="tab.set('about')">About</button>
-    <button class="info-tab" [class.info-tab-active]="tab() === 'members'" (click)="tab.set('members')">
+  <!-- Members / Files / Pinned / About — one panel for every piece of channel information. -->
+  <div class="info-tabs-bar">
+    <!-- Arrows appear only when the strip actually overflows; at full width they would be noise. -->
+    @if (tabsOverflow()) {
+      <button type="button" class="info-tabs-nav" (click)="scrollTabs(-1)"
+              [disabled]="tabsAtStart()" aria-label="Scroll tabs left">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+      </button>
+    }
+  <div class="info-tabs" role="tablist" aria-label="Channel details" #tabStrip (scroll)="onTabScroll()">
+    <button class="info-tab" role="tab" [attr.aria-selected]="tab() === 'members'"
+            [class.info-tab-active]="tab() === 'members'" (click)="selectTab('members')">
       Members <span class="info-tab-count">{{ channel().memberCount }}</span>
     </button>
-    @if (isOwner && !isDm) {
-      <button class="info-tab" [class.info-tab-active]="tab() === 'settings'" (click)="tab.set('settings')">Settings</button>
+    <button class="info-tab" role="tab" [attr.aria-selected]="tab() === 'files'"
+            [class.info-tab-active]="tab() === 'files'" (click)="selectTab('files')">Files</button>
+    <button class="info-tab" role="tab" [attr.aria-selected]="tab() === 'pinned'"
+            [class.info-tab-active]="tab() === 'pinned'" (click)="selectTab('pinned')">Pinned</button>
+    <button class="info-tab" role="tab" [attr.aria-selected]="tab() === 'about'"
+            [class.info-tab-active]="tab() === 'about'" (click)="selectTab('about')">About</button>
+    @if (isMember && !isDm) {
+      <button class="info-tab" role="tab" [attr.aria-selected]="tab() === 'settings'"
+              [class.info-tab-active]="tab() === 'settings'" (click)="selectTab('settings')">Settings</button>
+    }
+  </div>
+    @if (tabsOverflow()) {
+      <button type="button" class="info-tabs-nav" (click)="scrollTabs(1)"
+              [disabled]="tabsAtEnd()" aria-label="Scroll tabs right">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+      </button>
     }
   </div>
 
   <!-- ── Content ────────────────────────────────────────────────────────── -->
   <div class="info-body">
+
+    <!-- ── Files & media — Media / Files / Links in one place ─────────────── -->
+    @if (tab() === 'files') {
+      <app-channel-files-panel
+        [channelId]="channelId()"
+        [authors]="authors()"
+        [links]="links()"
+        [embedded]="true"
+        (jumpTo)="goTo($event)" />
+    }
+
+    <!-- ── Pinned ─────────────────────────────────────────────────────────── -->
+    @if (tab() === 'pinned') {
+      @if (pinnedLoading()) {
+        <!-- Two stacked lines per item, matching .pin-main — no avatar in a pinned row. -->
+        <div class="pin-list" aria-busy="true">
+          <span class="sr-only">Loading pinned messages…</span>
+          @for (i of [1, 2, 3]; track i) {
+            <div class="pin-skeleton" aria-hidden="true">
+              <div class="skeleton skeleton-line-sm skeleton-w-40"></div>
+              <div class="skeleton skeleton-line skeleton-w-90"></div>
+              <div class="skeleton skeleton-line skeleton-w-60"></div>
+            </div>
+          }
+        </div>
+      } @else {
+        <div class="pin-list">
+          @for (p of pinned(); track p.id) {
+            <div class="pin-item">
+              <button type="button" class="pin-main" (click)="goTo(p.id)">
+                <span class="pin-top">
+                  <span class="pin-author">{{ authorName(p.authorId) }}</span>
+                  <span class="pin-time">{{ p.createdAt | date:'MMM d, HH:mm' }}</span>
+                </span>
+                <span class="pin-body">{{ preview(p) }}</span>
+              </button>
+              <button type="button" class="pin-unpin" (click)="unpin(p.id)" title="Unpin" aria-label="Unpin">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+              </button>
+            </div>
+          } @empty {
+            <div class="empty-state">
+              <p class="empty-state-title">No pinned messages</p>
+              <p class="empty-state-sub">Pin a message from its ⋯ menu to keep it here.</p>
+            </div>
+          }
+        </div>
+      }
+    }
 
     @if (tab() === 'about') {
       <!-- Topic -->
@@ -57,7 +129,13 @@
       <!-- Created -->
       <div class="info-card">
         <span class="info-label">Created</span>
-        <p class="info-value">{{ channel().createdAt | date:'MMMM d, y' }}</p>
+        <p class="info-value">
+          {{ channel().createdAt | date:'MMMM d, y' }}
+          <!-- Only once the name has resolved: "by —" is worse than the date on its own. -->
+          @if (creatorName(); as who) {
+            <span class="info-value-by">by {{ who }}</span>
+          }
+        </p>
       </div>
 
       <!-- Channel id -->
@@ -78,12 +156,6 @@
         } @else {
           <p class="info-owner-note">You own this channel — transfer ownership to leave.</p>
         }
-
-        @if (canArchive) {
-          <button class="info-archive" [disabled]="archiving()" (click)="toggleArchive()">
-            {{ channel().isArchived ? 'Reopen channel' : 'Archive channel' }}
-          </button>
-        }
       }
     }
 
@@ -97,6 +169,23 @@
     }
 
     @if (tab() === 'settings') {
+      <!-- Per-channel notification override (spec page 18) — one noisy channel turned down
+           without changing how every other channel behaves. Personal, so every member sees it;
+           the administrative sections below are owner-only. -->
+      @if (isMember) {
+        <div class="info-section-label">Notifications</div>
+        <button type="button" class="info-notif-row" (click)="notifSheetOpen.set(true)">
+          <span class="info-notif-text">
+            <span class="info-notif-label">Notify me about</span>
+            <span class="info-notif-value">{{ notificationLevelLabel() }}</span>
+          </span>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="9 18 15 12 9 6"/>
+          </svg>
+        </button>
+      }
+
+      @if (isOwner) {
       <div class="info-section-label">Visibility</div>
       <div class="vis-options">
         <button class="vis-option" [class.is-selected]="!isPrivate" [disabled]="changingVisibility()"
@@ -141,7 +230,19 @@
           }
         </button>
       }
+      }
     }
 
   </div>
 </div>
+
+<!-- Notification override sheet — bottom sheet on a phone, dialog on a pointer device. -->
+@if (notifSheetOpen()) {
+  <app-channel-notifications-sheet
+    [channelId]="channelId()"
+    [channelName]="channel().name"
+    [level]="myNotificationLevel()"
+    [muted]="myMuted()"
+    (saved)="onNotificationsSaved($event)"
+    (close)="notifSheetOpen.set(false)" />
+}

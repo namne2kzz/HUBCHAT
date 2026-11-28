@@ -1,4 +1,11 @@
-:host { display: flex; flex-direction: column; flex: 1; overflow-y: auto; overflow-x: hidden; min-width: 0; }
+/* scrollbar-gutter: the message rows centre inside this scroll container while the composer
+   centres in the full column outside it, so the scrollbar's width pushed the two 4px out of
+   line. Reserving the gutter whether or not the bar shows makes both centre on the same axis. */
+:host {
+  display: flex; flex-direction: column; flex: 1;
+  overflow-y: auto; overflow-x: hidden; min-width: 0;
+  scrollbar-gutter: stable;
+}
 
 .bubble-list {
   display: flex;
@@ -33,11 +40,17 @@
 .load-more-btn:hover { background: var(--bg-hover); color: var(--text-primary); }
 
 /* ── Bubble rows ──────────────────────────────────────────────────────── */
+/* Rows centre on a wide screen: own messages sit right, others left, so an unbounded row
+   parked them at opposite edges of ~1900px with a dead gap between. The measure is the
+   redesign's 820px reading width — 1100px gave lines too long to scan comfortably. */
 .bubble-row {
   display: flex;
   align-items: flex-end;
   gap: 8px;
   padding: 1px 16px;
+  width: 100%;
+  max-width: var(--reading-max);
+  margin-inline: auto;
   min-width: 0;       // children (incl. code blocks) must shrink, not widen the row
   box-sizing: border-box;
   // NOTE: no overflow clipping here — the floating react/more toolbar sits above the bubble and
@@ -73,7 +86,9 @@
 .bub-content {
   display: flex;
   flex-direction: column;
-  max-width: 62%;
+  /* 62% alone is unbounded: at 2560px a bubble ran to ~1180px and the eye loses the line
+     start. 680px is a readable measure; the percentage still rules normal windows. */
+  max-width: min(62%, 680px);
   min-width: 0;
 }
 .bub-content-them { align-items: flex-start; }
@@ -91,17 +106,19 @@
   line-height: 1.25;
 }
 .bub-header-me { flex-direction: row-reverse; }
-.bub-author    { font-size: 0.78rem; font-weight: 600; color: var(--text-primary); }
+/* The spec's scale (page 17): meta is 13px, not the 10-12px these had drifted to. */
+.bub-author    { font-size: var(--fs-meta); font-weight: 600; color: var(--text-primary); }
 .bub-author-me { color: var(--text-secondary); }
-.bub-status-emoji { font-size: 0.78rem; line-height: 1; cursor: default; }
-.bub-ts        { font-size: 0.65rem; color: var(--text-muted); }
+.bub-status-emoji { font-size: var(--fs-meta); line-height: 1; cursor: default; }
+.bub-ts        { font-size: var(--fs-meta); color: var(--text-muted); }
 
 /* ── The bubble itself ────────────────────────────────────────────────── */
 .bubble {
   display: inline-block;
   padding: 5px 11px;
-  font-size: 0.875rem;
-  line-height: 1.45;
+  /* 15px body per the spec, and 16px on touch so iOS does not zoom. */
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
   word-break: break-word;
   max-width: 100%;
   /* Allow the bubble to shrink below its content's intrinsic width. A code block uses
@@ -125,7 +142,16 @@
 
 /* Own bubble */
 .bubble-me {
-  background: var(--bubble-me-bg);
+  /* Derived from --bubble-me-bg rather than hand-written, so the five non-default accents
+     (blue, violet, green, rose) keep the gradient instead of falling back to flat colour.
+     The light end is a 5% white mix. Measured across all five accents in both themes: 12%
+     dropped dark green to 4.04:1 and dark orange to 4.49, 7% left green at 4.42. Green starts
+     at only 5.02 flat, so it sets the ceiling for how far the gradient can lift. Deliberately NOT --accent-gradient — that one's
+     light end carries white at 2.45:1, fine behind a Send icon, not behind a paragraph. */
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--bubble-me-bg) 95%, white) 0%,
+    var(--bubble-me-bg) 100%);
   border: 1px solid var(--bubble-me-border);
   color: var(--bubble-me-text);
 }
@@ -144,13 +170,34 @@
 .bub-edited-me { align-self: flex-end; }
 
 /* "Seen" read receipt under the last own message in a DM (CF-15) */
-.bub-seen {
+/* Delivery status under the viewer's own message: Seen / Sending / Not sent. */
+.bub-status {
   align-self: flex-end;
   margin-top: 1px;
   padding: 0 4px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
   font-size: 0.64rem;
   font-weight: 600;
   color: var(--text-muted);
+}
+.bub-status-failed { color: var(--danger-text); }
+.bub-status-action {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* A failed bubble keeps its text readable but reads as not-yet-delivered. */
+.bubble-failed {
+  background: transparent;
+  color: var(--text-primary);
+  border: 1px dashed var(--danger-border);
 }
 
 /* Reactions — the full rule lives further down, next to .reaction-chip. */
@@ -174,7 +221,7 @@
   margin: 14px 8px 6px;
 
   span {
-    font-size: 0.68rem;
+    font-size: var(--fs-label);
     font-weight: 600;
     color: var(--text-muted);
     background: var(--bg-surface);
@@ -200,6 +247,35 @@
 .bubble-empty-icon { font-size: 2rem; opacity: 0.7; }
 .bubble-empty-title { margin-top: 8px; font-size: 0.9rem; font-weight: 600; color: var(--text-primary); }
 .bubble-empty-sub { margin-top: 2px; font-size: 0.78rem; }
+
+/* ── Unread divider ───────────────────────────────────────────────────────────
+   Same shape as the day separator but accent-coloured, so "where I left off" reads
+   differently from "a new day started". */
+.bubble-new-sep {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 14px 8px 6px;
+
+  span {
+    font-size: var(--fs-label);
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--accent-text);
+    background: var(--bg-surface);
+    padding: 2px 10px;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+  &::before, &::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: var(--accent);
+    opacity: 0.4;
+  }
+}
 
 /* ── Jump-to-latest button ────────────────────────────────────────────────── */
 .scroll-bottom-fab {
@@ -270,7 +346,7 @@
   border-color: var(--accent-text);
 }
 .reaction-emoji { font-size: 0.78rem; }
-.reaction-count { font-variant-numeric: tabular-nums; font-size: 0.68rem; }
+.reaction-count { font-variant-numeric: tabular-nums; font-size: var(--fs-label); }
 
 /* ── Deleted tombstone ─────────────────────────────────────────────────────── */
 .bubble-deleted {
@@ -323,6 +399,22 @@
   pointer-events: auto;
 }
 
+// No hover on a phone, so the toolbar needs another way in: long-press the bubble. It stays
+// hidden until then — showing a ⋯ on every message at once made the thread look like a list of
+// menus rather than a conversation.
+@media (hover: none) {
+  // Only the row whose menu is open shows its bar.
+  .bubble-row.has-menu .msg-toolbar {
+    opacity: 1;
+    transform: translateY(0);
+    pointer-events: auto;
+    // The bar grew with its buttons; clear the bubble instead of half-tucking onto it.
+    top: -22px;
+  }
+  // A long-press should not also select the text under the finger.
+  .bubble { -webkit-touch-callout: none; }
+}
+
 .tb-btn {
   display: inline-flex;
   align-items: center;
@@ -340,6 +432,12 @@
 }
 .tb-btn svg { width: 13px; height: 13px; }
 .tb-btn:hover { background: var(--bg-hover); color: var(--text-primary); }
+
+// Thumb-sized on touch, where these are the primary controls rather than a hover affordance.
+// Declared after the base .tb-btn rule: same specificity, so source order decides.
+@media (hover: none) {
+  .tb-btn { min-width: var(--touch); min-height: var(--touch); }
+}
 .tb-emoji { font-size: 0.85rem; }
 
 .tb-pop-wrap { position: relative; display: inline-flex; }
@@ -482,7 +580,7 @@
 .msg-forwarded {
   display: flex; align-items: center; gap: 4px;
   margin-bottom: 1px; padding: 0 2px;
-  font-size: 0.68rem; font-style: italic; color: var(--text-muted);
+  font-size: var(--fs-label); font-style: italic; color: var(--text-muted);
 }
 .bubble-wrap-me .msg-forwarded { justify-content: flex-end; }
 .bubble-wrap-me .msg-quote { margin-left: auto; }
@@ -509,10 +607,35 @@
   opacity: 0.85;
 }
 .msg-quote:hover { opacity: 1; background: color-mix(in srgb, currentColor 16%, transparent); }
-.msg-quote-author { font-size: 0.68rem; font-weight: 600; flex-shrink: 0; }
+.msg-quote-author { font-size: var(--fs-label); font-weight: 600; flex-shrink: 0; }
 .msg-quote-body {
   font-size: 0.72rem; min-width: 0; flex: 1;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: 0.85;
 }
 
 /* ── Pinned tag ────────────────────────────────────────────────────────────── */
+
+/* "↓ N new" — the counted variant of the jump button. */
+.scroll-bottom-fab-new {
+  width: auto;
+  gap: 5px;
+  padding: 0 12px;
+  background: var(--accent);
+  color: var(--accent-contrast);
+  border-color: transparent;
+  font-size: 0.74rem;
+  font-weight: 700;
+
+  &:hover { background: var(--accent-hover); }
+}
+
+/* Shortcut hint in the message menu — the key the menu says works (see onMenuShortcut). */
+.msg-menu-key {
+  margin-left: auto;
+  padding: 0 4px;
+  font-family: inherit; font-size: 0.64rem; font-weight: 700;
+  color: var(--text-muted);
+  background: var(--bg-surface-2);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}

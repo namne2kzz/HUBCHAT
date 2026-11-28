@@ -1,0 +1,33 @@
+# Line endings are decided here, not by each developer's core.autocrlf.
+# Without this file Git warned on every touched file ("LF will be replaced by CRLF"), and a
+# clone on Linux or macOS produced a different diff from a clone on Windows.
+#
+# Rule: text is LF in the repository. Git still checks out CRLF on Windows where the platform
+# wants it, so editors behave normally — only what is *stored* is normalised.
+* text=auto eol=lf
+
+# Windows-only scripts: these are run by PowerShell/cmd, which want CRLF.
+*.ps1 text eol=crlf
+*.cmd text eol=crlf
+*.bat text eol=crlf
+
+# Shell scripts must stay LF even on Windows, or the shebang breaks in a container.
+*.sh text eol=lf
+
+# Binaries: never translated, never diffed as text.
+*.png  binary
+*.jpg  binary
+*.jpeg binary
+*.gif  binary
+*.ico  binary
+*.webp binary
+*.woff  binary
+*.woff2 binary
+*.ttf  binary
+*.eot  binary
+*.pdf  binary
+*.zip  binary
+*.gz   binary
+
+# Lockfiles are generated: keep them out of diffs and merge conflicts by hand.
+package-lock.json -diff

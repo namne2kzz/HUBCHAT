@@ -39,6 +39,12 @@
     <Project Path="src/Services/Media/HUB.Media.Infrastructure/HUB.Media.Infrastructure.csproj" />
     <Project Path="src/Services/Media/HUB.Media.WebApi/HUB.Media.WebApi.csproj" />
   </Folder>
+  <Folder Name="/src/Services/Calendar/">
+    <Project Path="src/Services/Calendar/HUB.Calendar.Domain/HUB.Calendar.Domain.csproj" />
+    <Project Path="src/Services/Calendar/HUB.Calendar.Application/HUB.Calendar.Application.csproj" />
+    <Project Path="src/Services/Calendar/HUB.Calendar.Infrastructure/HUB.Calendar.Infrastructure.csproj" />
+    <Project Path="src/Services/Calendar/HUB.Calendar.WebApi/HUB.Calendar.WebApi.csproj" />
+  </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/HUB.TestKit/HUB.TestKit.csproj" />
     <Project Path="tests/HUB.Chat.Domain.UnitTests/HUB.Chat.Domain.UnitTests.csproj" />
@@ -50,6 +56,8 @@
     <Project Path="tests/HUB.Realtime.UnitTests/HUB.Realtime.UnitTests.csproj" />
     <Project Path="tests/HUB.Shared.Messaging.UnitTests/HUB.Shared.Messaging.UnitTests.csproj" />
     <Project Path="tests/HUB.Media.Domain.UnitTests/HUB.Media.Domain.UnitTests.csproj" />
+    <Project Path="tests/HUB.Calendar.Domain.UnitTests/HUB.Calendar.Domain.UnitTests.csproj" />
+    <Project Path="tests/HUB.Calendar.UnitTests/HUB.Calendar.UnitTests.csproj" />
     <Project Path="tests/HUB.DashboardGateway.UnitTests/HUB.DashboardGateway.UnitTests.csproj" />
   </Folder>
 </Solution>

@@ -1,0 +1,122 @@
+/* 120: above every dialog, sheet and menu (the app's current ceiling is 90) — an image opened
+   from a thread panel has to cover the panel it came from. */
+.iv-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  display: flex;
+  flex-direction: column;
+  background: rgba(0, 0, 0, 0.92);
+  /* The browser's own pan/zoom would fight the pinch handler for the same gesture. */
+  touch-action: none;
+  user-select: none;
+}
+
+.iv-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  padding-top: calc(10px + env(safe-area-inset-top, 0px));
+  flex-shrink: 0;
+  /* Always light-on-dark: the backdrop is near-black in both themes, so theme tokens would
+     make this text invisible in light mode. */
+  color: #FFFFFF;
+}
+
+.iv-name {
+  font-size: var(--fs-meta);
+  font-weight: 600;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.iv-count {
+  font-size: var(--fs-label);
+  font-variant-numeric: tabular-nums;
+  opacity: 0.75;
+  flex-shrink: 0;
+}
+
+.iv-bar-actions {
+  margin-left: auto;
+  display: flex;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.iv-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  color: inherit;
+  background: transparent;
+  border: none;
+  border-radius: 999px;
+  cursor: pointer;
+
+  &:hover { background: rgba(255, 255, 255, 0.12); }
+  &:focus-visible { outline: 2px solid #FFFFFF; outline-offset: -4px; }
+}
+
+.iv-stage {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.iv-image {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  /* Transform is driven per-frame by the pinch handler, so it must not be animated. */
+  transform-origin: center;
+  -webkit-user-drag: none;
+
+  &.is-zoomed { cursor: grab; }
+}
+
+.iv-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #FFFFFF;
+}
+
+/* .sr-only now comes from styles.css. */
+
+.iv-nav {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  color: #FFFFFF;
+  background: rgba(0, 0, 0, 0.45);
+  border: none;
+  border-radius: 999px;
+  cursor: pointer;
+
+  &:hover:not(:disabled) { background: rgba(0, 0, 0, 0.7); }
+  /* Kept in place at either end rather than removed, so the other arrow does not jump. */
+  &:disabled { opacity: 0.3; cursor: default; }
+  &:focus-visible { outline: 2px solid #FFFFFF; outline-offset: 2px; }
+}
+
+.iv-nav-prev { left: 8px; }
+.iv-nav-next { right: 8px; }
+
+/* Touch devices swipe between images, so the arrows are redundant and cover the picture. */
+@media (hover: none) and (pointer: coarse) {
+  .iv-nav { display: none; }
+}

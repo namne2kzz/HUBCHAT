@@ -9,4 +9,6 @@ public enum NotificationType
     DirectMessage = 1,
     /// <summary>System/administrative notice.</summary>
     System = 2,
+    /// <summary>A calendar event the user is on is about to start.</summary>
+    EventReminder = 3,
 }
