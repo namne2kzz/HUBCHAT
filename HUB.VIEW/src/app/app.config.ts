@@ -3,6 +3,7 @@ import {
   inject,
   provideAppInitializer,
   provideZoneChangeDetection,
+  isDevMode,
 } from '@angular/core';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { provideRouter } from '@angular/router';
@@ -15,6 +16,8 @@ import { ThemeService } from './core/services/theme.service';
 import { ConfigService } from './core/services/config.service';
 import { AuthService } from './services/auth.service';
 import { routes } from './app.routes';
+import { provideServiceWorker } from '@angular/service-worker';
+import { AppUpdateService } from './core/services/app-update.service';
 
 export const appConfig: ApplicationConfig = {
   providers: [
@@ -59,6 +62,8 @@ export const appConfig: ApplicationConfig = {
     provideAppInitializer(() => inject(ConfigService).load()),
     // 3. Apply persisted theme before any component renders.
     provideAppInitializer(() => { inject(ThemeService); }),
+    // 4. Watch for new builds. No-op when the service worker is disabled (dev, or no HTTPS).
+    provideAppInitializer(() => { inject(AppUpdateService).start(); }),
     provideRouter(routes),
     provideHttpClient(withInterceptors([authInterceptor, errorInterceptor])),
     provideAnimations(),
@@ -68,6 +73,12 @@ export const appConfig: ApplicationConfig = {
       preventDuplicates: true,
       progressBar: true,
       closeButton: true,
+    }),
+    // Registered only in production builds: `ng serve` never ships ngsw-worker.js, and
+    // registering it there would 404. Waiting for stability keeps the SW off the critical path.
+    provideServiceWorker('ngsw-worker.js', {
+      enabled: !isDevMode(),
+      registrationStrategy: 'registerWhenStable:30000',
     }),
   ],
 };
