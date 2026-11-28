@@ -38,6 +38,11 @@ public sealed class MessageConfiguration : IEntityTypeConfiguration<Message>
         builder.Metadata.FindNavigation(nameof(Message.Attachments))!
             .SetPropertyAccessMode(PropertyAccessMode.Field);
 
+        // NOTE: the full-text GIN index on to_tsvector('simple', "Body") is created by raw SQL in the
+        // AddMessageFullTextSearch migration, not here. It is an *expression* index, which EF cannot
+        // model; the alternative — a stored tsvector column — would need a property on Message, and
+        // that would drag NpgsqlTypes into Domain, a project with no package references at all.
+
         // Hot path: newest messages per channel (keyset pagination).
         builder.HasIndex(m => new { m.ChannelId, m.CreatedAt });
         builder.HasIndex(m => m.ParentId);

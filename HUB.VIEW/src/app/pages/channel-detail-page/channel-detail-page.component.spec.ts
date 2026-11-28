@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { ConfigService } from '../../core/services/config.service';
 import { ChannelDetailPageComponent } from './channel-detail-page.component';
 import { provideHttpClient } from '@angular/common/http';
 import { provideRouter } from '@angular/router';
@@ -18,6 +19,9 @@ describe('ChannelDetailPageComponent', () => {
     await TestBed.configureTestingModule({
       imports: [ChannelDetailPageComponent],
       providers: [
+        // PresenceService reads apiBaseUrl at construction; without a stub the real
+        // ConfigService has no loaded config and the component dies before any assertion.
+        { provide: ConfigService, useValue: { apiBaseUrl: '', hubUrl: '', dashboardUrl: '' } },
         provideHttpClient(),
         provideRouter([]),
         { provide: ActivatedRoute, useValue: { snapshot: { paramMap: { get: () => 'test-id' } } } },

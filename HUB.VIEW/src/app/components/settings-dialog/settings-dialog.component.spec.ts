@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ConfigService } from '../../core/services/config.service';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { SettingsDialogComponent } from './settings-dialog.component';
@@ -32,7 +33,12 @@ describe('SettingsDialogComponent', () => {
     // UserSettingsService reaches RealtimeService -> AuthService -> HttpClient.
     TestBed.configureTestingModule({
       imports: [SettingsDialogComponent],
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideHttpClient(), provideHttpClientTesting(),
+        // The dialog reads dashboardUrl for its cross-app link; without a stub the real
+        // service has no loaded config and every test in this file dies in the constructor.
+        { provide: ConfigService, useValue: { apiBaseUrl: '', hubUrl: '', dashboardUrl: '' } },
+      ],
     });
     fixture = TestBed.createComponent(SettingsDialogComponent);
     component = fixture.componentInstance;

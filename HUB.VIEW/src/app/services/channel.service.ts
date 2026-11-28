@@ -92,6 +92,24 @@ export class ChannelService {
   /** Asks the shell to open the create-channel dialog. */
   requestCreateChannel(): void { this.createChannelRequest.update(n => n + 1); }
 
+  /**
+   * Id of a message the conversation should scroll to and highlight once it has loaded. Set by a
+   * global search result, which lives in the sidebar and so has no @Output path to the channel page.
+   * The page clears it after jumping, so re-opening the same channel does not jump again.
+   */
+  readonly requestedMessageId = signal<string | null>(null);
+
+  /**
+   * Opens a channel and asks it to jump to one message.
+   * @param channelId Channel the message is in.
+   * @param messageId Message to scroll to and highlight.
+   */
+  requestOpenMessage(channelId: string, messageId: string): void {
+    this.requestedMessageId.set(messageId);
+    this.selectChannel(channelId);
+    this.showChatPane();
+  }
+
   /** Shows the conversation pane on a phone. */
   showChatPane(): void { this._mobilePane.set('chat'); }
 

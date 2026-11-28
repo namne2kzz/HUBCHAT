@@ -1,5 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { of, throwError } from 'rxjs';
+import { ConfigService } from '../../core/services/config.service';
 import { ChannelInfoPanelComponent } from './channel-info-panel.component';
 import { ChannelService } from '../../services/channel.service';
 import { ConfirmDialogService } from '../../services/confirm-dialog.service';
@@ -33,12 +36,20 @@ describe('ChannelInfoPanelComponent — archive', () => {
   }
 
   beforeEach(() => {
-    channelSvc = jasmine.createSpyObj<ChannelService>('ChannelService', ['archive', 'unarchive']);
+    // Every ChannelService member the panel touches, not just the archive pair these specs
+    // assert on: a missing one throws in ngOnInit before any assertion runs.
+    channelSvc = jasmine.createSpyObj<ChannelService>('ChannelService',
+      ['archive', 'unarchive', 'listMembers', 'update', 'leave', 'changeVisibility', 'join']);
+    channelSvc.listMembers.and.returnValue(of([]));
     confirm = jasmine.createSpyObj<ConfirmDialogService>('ConfirmDialogService', ['confirm']);
 
     TestBed.configureTestingModule({
       imports: [ChannelInfoPanelComponent],
       providers: [
+        provideHttpClient(), provideHttpClientTesting(),
+        // The panel pulls in MessageService (pinned list) and DirectoryService, both of which
+        // reach ConfigService at construction.
+        { provide: ConfigService, useValue: { apiBaseUrl: '', hubUrl: '', dashboardUrl: '' } },
         { provide: ChannelService, useValue: channelSvc },
         { provide: ConfirmDialogService, useValue: confirm },
       ],

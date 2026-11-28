@@ -14,7 +14,8 @@ import { CalendarEventDto } from '../../models/calendar.model';
 /** Covers workspace resolution and that the grid renders the events the service returns. */
 describe('CalendarPageComponent', () => {
   let fixture: ComponentFixture<CalendarPageComponent>;
-  let calendar: jasmine.SpyObj<CalendarService>;
+  let calendar: CalendarService;
+  let listSpy: jasmine.Spy<CalendarService['list']>;
 
   const memberships: UserMemberships = {
     userId: 'u1', isGlobalAdmin: false, orgId: 'o1', orgAlias: 'acme', orgName: 'Acme',
@@ -31,14 +32,6 @@ describe('CalendarPageComponent', () => {
   });
 
   beforeEach(async () => {
-    calendar = jasmine.createSpyObj<CalendarService>('CalendarService', ['list', 'create', 'update', 'delete']);
-    calendar.list.and.returnValue(of([event('e1')]));
-    // Signals the template reads directly; the spy object does not carry them.
-    Object.assign(calendar, {
-      events: (() => [event('e1')]) as unknown as CalendarService['events'],
-      loading: (() => false) as unknown as CalendarService['loading'],
-    });
-
     const directory = jasmine.createSpyObj<DirectoryService>('DirectoryService', ['getMyMemberships']);
     directory.getMyMemberships.and.returnValue(of(memberships));
 
@@ -54,20 +47,28 @@ describe('CalendarPageComponent', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         provideRouter([]),
-        { provide: CalendarService, useValue: calendar },
         { provide: DirectoryService, useValue: directory },
         { provide: ConfigService, useValue: { apiBaseUrl: 'http://localhost/api/v1', dashboardUrl: '', hubUrl: '' } },
         { provide: DisplayTimezoneService, useValue: tz },
       ],
     }).compileComponents();
 
+    // The real service, with only the HTTP call stubbed: a hand-written fake of it had already
+    // drifted six members behind (visibleEvents, hiddenSources, requestOpen…), so the signals the
+    // template reads were missing entirely.
+    calendar = TestBed.inject(CalendarService);
+    listSpy = spyOn(calendar, 'list').and.callFake(() => {
+      calendar.events.set([event('e1')]);
+      return of([event('e1')]);
+    });
+
     fixture = TestBed.createComponent(CalendarPageComponent);
     fixture.detectChanges();
   });
 
   it('resolves the workspace from memberships and loads that range', () => {
-    expect(calendar.list).toHaveBeenCalled();
-    expect(calendar.list.calls.mostRecent().args[0]).toBe('w1');
+    expect(listSpy).toHaveBeenCalled();
+    expect(listSpy.calls.mostRecent().args[0]).toBe('w1');
   });
 
   it('renders whole weeks of day cells', () => {
@@ -81,10 +82,10 @@ describe('CalendarPageComponent', () => {
   });
 
   it('refetches when the view switches to week', () => {
-    const before = calendar.list.calls.count();
+    const before = listSpy.calls.count();
     (fixture.componentInstance as unknown as { setView(v: 'week'): void }).setView('week');
     fixture.detectChanges();
-    expect(calendar.list.calls.count()).toBeGreaterThan(before);
+    expect(listSpy.calls.count()).toBeGreaterThan(before);
   });
 
   it('shows the day, week and month options', () => {
@@ -109,7 +110,7 @@ describe('CalendarPageComponent', () => {
   it('narrows the fetched range to one day in day view', () => {
     const page = fixture.componentInstance as unknown as { setView(v: 'day'): void };
     page.setView('day');
-    const [, from, to] = calendar.list.calls.mostRecent().args as [string, Date, Date];
+    const [, from, to] = listSpy.calls.mostRecent().args as [string, Date, Date];
     expect(to.getTime() - from.getTime()).toBe(86_400_000);
   });
 

@@ -22,6 +22,43 @@ public sealed class ChatDbContext(DbContextOptions<ChatDbContext> options) : DbC
     /// <inheritdoc />
     public void DiscardChanges() => ChangeTracker.Clear();
 
+    /// <inheritdoc />
+    /// <remarks>
+    /// <c>websearch_to_tsquery</c> rather than <c>plainto_tsquery</c>: it is the one that reads the way
+    /// a search box looks, understanding <c>"quoted phrases"</c>, <c>or</c> and <c>-excluded</c> without
+    /// throwing on syntax a user typed by accident.
+    ///
+    /// The <c>to_tsvector('simple', "Body")</c> expression must match the migration's GIN index exactly,
+    /// or PostgreSQL will silently fall back to a sequential scan — which is the thing this replaces.
+    ///
+    /// The SQLite branch exists because <see cref="ChatDbContext"/> is the *real* context in unit tests
+    /// (see <c>ChatDbContextFactory</c>), and Npgsql's FTS functions have no SQLite translation. It is a
+    /// substring match: good enough to exercise handler logic, and never used in production. Relevance
+    /// ranking is PostgreSQL-only, so the fallback orders by recency alone.
+    /// </remarks>
+    public IQueryable<Message> SearchByBody(IQueryable<Message> messages, string term)
+    {
+        if (!Database.IsNpgsql())
+        {
+            // Escape LIKE's own wildcards so "100%" searches for that text rather than "100 then
+            // anything" — the production path has no such hazard, since websearch_to_tsquery parses
+            // the term into lexemes instead of a pattern.
+            var pattern = "%" + term.ToLower().Replace(@"\", @"\\").Replace("%", @"\%").Replace("_", @"\_") + "%";
+            return messages
+                .Where(m => EF.Functions.Like(m.Body.ToLower(), pattern, "\\"))
+                .OrderByDescending(m => m.CreatedAt)
+                .ThenByDescending(m => m.Id);
+        }
+
+        return messages
+            .Where(m => EF.Functions.ToTsVector("simple", m.Body)
+                          .Matches(EF.Functions.WebSearchToTsQuery("simple", term)))
+            .OrderByDescending(m => EF.Functions.ToTsVector("simple", m.Body)
+                                      .Rank(EF.Functions.WebSearchToTsQuery("simple", term)))
+            .ThenByDescending(m => m.CreatedAt)
+            .ThenByDescending(m => m.Id);
+    }
+
     /// <summary>Saves changes, translating a PostgreSQL unique violation into <see cref="UniqueConstraintViolationException"/>.</summary>
     /// <param name="acceptAllChangesOnSuccess">Whether to accept tracked changes after a successful save.</param>
     /// <param name="cancellationToken">Cancellation token.</param>

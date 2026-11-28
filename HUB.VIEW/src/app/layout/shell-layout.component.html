@@ -303,6 +303,46 @@
             </div>
           }
 
+          <!-- MESSAGES — full-text hits from every channel the user may read. Last, because channel
+               and people matches are local and instant while this waits on the server. -->
+          @if (messageSearchLoading() || messageResults().length > 0) {
+            <div class="sub-section">
+              <div class="section-head">
+                <span class="section-label">Messages</span>
+              </div>
+
+              @if (messageSearchLoading()) {
+                <div class="msg-result-skeletons" aria-busy="true">
+                  <span class="sr-only">Searching messages…</span>
+                  @for (i of [1, 2, 3]; track i) {
+                    <div class="msg-result-skeleton" aria-hidden="true">
+                      <div class="skeleton skeleton-line skeleton-w-40"></div>
+                      <div class="skeleton skeleton-line"></div>
+                    </div>
+                  }
+                </div>
+              } @else {
+                @for (msg of messageResults(); track msg.id) {
+                  <button
+                    (click)="openMessageResult(msg)"
+                    class="nav-item msg-result"
+                    [title]="msg.body">
+                    <span class="msg-result-channel">#{{ resultChannelName(msg.channelId) }}</span>
+                    <span class="msg-result-body">
+                      @for (seg of resultSegments(msg.body); track $index) {
+                        @if (seg.match) {
+                          <mark class="msg-result-mark">{{ seg.text }}</mark>
+                        } @else {
+                          {{ seg.text }}
+                        }
+                      }
+                    </span>
+                  </button>
+                }
+              }
+            </div>
+          }
+
         </div><!-- /sub-scroll -->
       }
 

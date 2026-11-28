@@ -10,6 +10,7 @@ import { RealtimeService } from '../../services/realtime.service';
 import { DirectoryService } from '../../services/directory.service';
 import { PresenceService } from '../../services/presence.service';
 import { AuthService } from '../../services/auth.service';
+import { SendQueueService } from '../../core/services/send-queue.service';
 import { ChannelDto, ChannelMemberRole, ChannelType } from '../../models/channel.model';
 import { MessageDto, PostMessageRequest, ReactionToggle, SearchFilters } from '../../models/message.model';
 import { applyReaction, removeReaction } from '../../utils/reaction.util';
@@ -43,6 +44,7 @@ export class ChannelDetailPageComponent implements OnInit, OnDestroy {
   private readonly directory  = inject(DirectoryService);
   private readonly presence   = inject(PresenceService);
   private readonly auth       = inject(AuthService);
+  private readonly sendQueue  = inject(SendQueueService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector   = inject(Injector);
   private readonly document   = inject(DOCUMENT);
@@ -338,6 +340,9 @@ export class ChannelDetailPageComponent implements OnInit, OnDestroy {
     this.subscribeRealtime();
     this.subscribeReadTracking();
     this.subscribeNetwork();
+    // Bring back anything a previous session left unsent; deliberately unawaited so a slow or
+    // blocked IndexedDB never delays first paint.
+    void this.restoreQueue();
 
     // One timer for the partner's clock, not one per render. A minute is the display precision.
     const clock = setInterval(() => this.clockTick.set(new Date()), 60_000);
@@ -490,9 +495,11 @@ export class ChannelDetailPageComponent implements OnInit, OnDestroy {
    * copy on success, and is left in place as 'failed' with a Retry action otherwise — so a send that
    * does not reach the server is visible instead of silently vanishing.
    * @param req The message to post.
+   * @param targetChannelId Channel to post into; defaults to the open one. A flush after a reload
+   *   replays messages for channels the user is not currently looking at.
    */
-  private postMessage(req: PostMessageRequest): void {
-    const channelId = this.channelId;
+  private postMessage(req: PostMessageRequest, targetChannelId?: string): void {
+    const channelId = targetChannelId ?? this.channelId;
     // The pending row carries the idempotency key as its id, so a Retry reuses the same key and a send
     // the server did commit (but whose response was lost) comes back as the original message, not a copy.
     const clientMessageId = req.clientMessageId ?? crypto.randomUUID();
@@ -502,17 +509,33 @@ export class ChannelDetailPageComponent implements OnInit, OnDestroy {
       mentions: req.mentionedUserIds ?? [], reactions: [], attachments: [], editedAt: null,
       createdAt: new Date().toISOString(), sendState: 'sending',
     };
-    this.messages.update(prev => mergeMessages(prev, [pending], 'replace'));
+    if (channelId === this.channelId) {
+      this.messages.update(prev => mergeMessages(prev, [pending], 'replace'));
+    }
 
-    this.messageSvc.send(channelId, { ...req, clientMessageId }).subscribe({
+    const full: PostMessageRequest = { ...req, clientMessageId };
+    this.failedSends.set(clientMessageId, full);
+    if (!this.queuedAt.has(clientMessageId)) this.queuedAt.set(clientMessageId, Date.now());
+    // Persisted before the request, not after it fails: a tab closed mid-flight would otherwise
+    // lose the message too, and the idempotency key makes a redundant replay harmless.
+    void this.sendQueue.save({
+      clientMessageId, channelId, authorId: this.currentUserId(),
+      request: full, queuedAt: this.queuedAt.get(clientMessageId) ?? Date.now(),
+    });
+
+    this.messageSvc.send(channelId, full).subscribe({
       next: msg => {
+        this.failedSends.delete(clientMessageId);
+        this.queuedAt.delete(clientMessageId);
+        void this.sendQueue.remove(clientMessageId);
+        // Channel-independent: the row must be cleared from the store even if the user has
+        // since navigated away, or it would be replayed on the next reload.
         if (channelId !== this.channelId) return;
         this.messages.update(prev => mergeMessages(prev.filter(m => m.id !== clientMessageId), [msg], 'replace'));
         this.resolveAuthors([msg]);
       },
       error: () => {
         if (channelId !== this.channelId) return;
-        this.failedSends.set(clientMessageId, { ...req, clientMessageId });
         // Offline is not a failure the user has to act on — it is a wait. Queued messages go out
         // in order as soon as the network is back (spec page 17, note 3).
         const state = this.isOffline() ? 'queued' as const : 'failed' as const;
@@ -525,6 +548,13 @@ export class ChannelDetailPageComponent implements OnInit, OnDestroy {
   /** Requests still unsent, keyed by the pending row's id, so Retry can post them again unchanged. */
   private readonly failedSends = new Map<string, PostMessageRequest>();
 
+  /**
+   * When each pending send was first queued, so a retry keeps its original age and a message that
+   * keeps failing still expires instead of resetting its clock on every attempt. Kept out of
+   * {@link PostMessageRequest} because that type is posted verbatim as the request body.
+   */
+  private readonly queuedAt = new Map<string, number>();
+
   /** True while the browser reports no network — queued sends wait instead of showing an error. */
   private isOffline(): boolean {
     return this.document.defaultView?.navigator.onLine === false;
@@ -535,14 +565,25 @@ export class ChannelDetailPageComponent implements OnInit, OnDestroy {
    * was typed. Each send keeps its original idempotency key, so anything the server already took
    * comes back as the original message rather than a duplicate.
    */
-  private flushQueue(): void {
-    const queued = this.messages().filter(m => m.sendState === 'queued');
-    for (const m of queued) {
-      const req = this.failedSends.get(m.id);
+  private async flushQueue(): Promise<void> {
+    // Driven by the persisted queue, not the rendered rows: after a reload the queue spans every
+    // channel, and only the open one has bubbles to iterate.
+    const authorId = this.currentUserId();
+    const entries = authorId ? await this.sendQueue.list(authorId) : [];
+
+    // Oldest first so the channel reads in the order it was typed.
+    const pending = entries.length
+      ? entries
+      : this.messages()
+          .filter(m => m.sendState === 'queued')
+          .map(m => ({ clientMessageId: m.id, channelId: m.channelId }));
+
+    for (const e of pending) {
+      const req = this.failedSends.get(e.clientMessageId);
       if (!req) continue;
-      this.failedSends.delete(m.id);
-      this.messages.update(prev => prev.filter(x => x.id !== m.id));
-      this.postMessage(req);
+      this.failedSends.delete(e.clientMessageId);
+      this.messages.update(prev => prev.filter(x => x.id !== e.clientMessageId));
+      this.postMessage(req, e.channelId);
     }
   }
 
@@ -564,6 +605,8 @@ export class ChannelDetailPageComponent implements OnInit, OnDestroy {
    */
   protected discardSend(pendingId: string): void {
     this.failedSends.delete(pendingId);
+    this.queuedAt.delete(pendingId);
+    void this.sendQueue.remove(pendingId);
     this.messages.update(prev => prev.filter(m => m.id !== pendingId));
   }
 
@@ -933,6 +976,41 @@ export class ChannelDetailPageComponent implements OnInit, OnDestroy {
     this.destroyRef.onDestroy(() => view.removeEventListener('online', onOnline));
   }
 
+  /**
+   * Restores sends that outlived a reload, so "will send when online" survives closing the tab.
+   *
+   * Entries for the open channel reappear as queued bubbles; those for other channels are held in
+   * memory only, and go out on the next flush without the user having to visit each one.
+   */
+  private async restoreQueue(): Promise<void> {
+    const authorId = this.currentUserId();
+    if (!authorId) return;
+
+    const entries = await this.sendQueue.list(authorId);
+    if (!entries.length) return;
+
+    for (const e of entries) {
+      this.failedSends.set(e.clientMessageId, e.request);
+      this.queuedAt.set(e.clientMessageId, e.queuedAt);
+    }
+
+    // Only the open channel has a timeline to draw into; the rest flush unseen, which is why
+    // flushQueue works from failedSends rather than from the rendered rows.
+    const mine = entries.filter(e => e.channelId === this.channelId);
+    if (mine.length) {
+      const rows: MessageDto[] = mine.map(e => ({
+        id: e.clientMessageId, channelId: e.channelId, parentId: null,
+        replyToId: e.request.replyToId ?? null, forwardedFromId: null, authorId,
+        body: e.request.body, format: e.request.format, mentions: e.request.mentionedUserIds ?? [],
+        reactions: [], attachments: [], editedAt: null,
+        createdAt: new Date(e.queuedAt).toISOString(), sendState: 'queued',
+      }));
+      this.messages.update(prev => mergeMessages(prev, rows, 'replace'));
+    }
+
+    if (!this.isOffline()) this.flushQueue();
+  }
+
   /** Nudged whenever the newest visible message may have changed; debounced into one markRead call. */
   private readonly readTrigger = new Subject<void>();
 
@@ -957,6 +1035,24 @@ export class ChannelDetailPageComponent implements OnInit, OnDestroy {
       void this.messages().at(-1)?.id;
       void this.canPost();
       this.readTrigger.next();
+    }, { injector: this.injector });
+
+    // A global search result asked for a specific message. It may be older than the first page, so
+    // this runs on every messages() change until the row exists or the history runs out.
+    effect(() => {
+      const wanted = this.channelSvc.requestedMessageId();
+      if (!wanted) return;
+      const loaded = this.messages();
+      if (loaded.some(m => m.id === wanted)) {
+        this.channelSvc.requestedMessageId.set(null);
+        // After render, or the element the scroll targets does not exist yet.
+        queueMicrotask(() => this.scrollToMessage(wanted));
+        return;
+      }
+      // Not loaded yet: pull the next older page. Bounded by hasMore, so a message in another
+      // channel (or a deleted one) stops at the end of the history instead of looping.
+      if (this.hasMore() && !this.loading()) this.loadMore();
+      else if (!this.hasMore()) this.channelSvc.requestedMessageId.set(null);
     }, { injector: this.injector });
   }
 

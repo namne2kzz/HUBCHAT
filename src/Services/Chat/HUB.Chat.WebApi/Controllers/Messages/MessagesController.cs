@@ -14,6 +14,7 @@ using HUB.Chat.Application.Messages.Queries.ListPinnedMessages;
 using HUB.Chat.Domain.Enums;
 using HUB.Chat.Application.Messages.Queries.ListThreadReplies;
 using HUB.Chat.Application.Messages.Queries.SearchMessages;
+using HUB.Chat.Application.Messages.Queries.SearchWorkspaceMessages;
 using HUB.Chat.WebApi.Controllers.Messages.Requests;
 using HUB.Shared.Auth;
 using MediatR;
@@ -157,6 +158,30 @@ public sealed class MessagesController(ISender mediator, ICurrentUser currentUse
             new SearchMessagesQuery(
                 channelId, q ?? string.Empty, currentUser.Id, limit == 0 ? 30 : limit,
                 from, hasFile, after, before),
+            ct);
+        return Ok(result);
+    }
+
+    /// <summary>Searches messages across every channel in a workspace that the caller may read.</summary>
+    /// <param name="workspaceId">Workspace to search.</param>
+    /// <param name="q">Search text. Supports quoted phrases and <c>-exclusions</c>; blank returns nothing.</param>
+    /// <param name="limit">Max results (default 20, clamped 1..50).</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>
+    /// 200 with matching messages, most relevant first. Channels the caller cannot read are excluded by
+    /// the query itself, so this never discloses a private channel's contents.
+    /// </returns>
+    [HttpGet("workspaces/{workspaceId:guid}/messages/search")]
+    [ProducesResponseType<IReadOnlyList<MessageDto>>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> SearchWorkspace(
+        Guid workspaceId,
+        [FromQuery] string q,
+        [FromQuery] int limit,
+        CancellationToken ct)
+    {
+        var result = await mediator.Send(
+            new SearchWorkspaceMessagesQuery(
+                workspaceId, q ?? string.Empty, currentUser.Id, limit == 0 ? 20 : limit),
             ct);
         return Ok(result);
     }

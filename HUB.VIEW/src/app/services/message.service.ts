@@ -73,6 +73,20 @@ export class MessageService {
     return this.http.get<MessageDto[]>(`${this.channelUrl(channelId)}/search`, { params });
   }
 
+  /**
+   * Searches every channel in a workspace the user may read
+   * (GET /workspaces/{id}/messages/search).
+   * @param workspaceId Workspace to search.
+   * @param term Search text; supports "quoted phrases" and -exclusions. Blank returns nothing.
+   * @param limit Max results (default 20).
+   * @returns Matching messages, most relevant first. Each carries its own `channelId`.
+   */
+  searchWorkspace(workspaceId: string, term: string, limit = 20): Observable<MessageDto[]> {
+    const params = new HttpParams().set('q', term).set('limit', limit);
+    return this.http.get<MessageDto[]>(
+      `${this.config.apiBaseUrl}/workspaces/${workspaceId}/messages/search`, { params });
+  }
+
   /** Pins a message (POST /messages/{id}/pin). @param messageId Message id. @returns Completes on success. */
   pin(messageId: string): Observable<void> {
     return this.http.post<void>(`${this.config.apiBaseUrl}/messages/${messageId}/pin`, {});

@@ -13,8 +13,18 @@ namespace HUB.Chat.Application.UnitTests.Messages;
 /// within a channel.
 /// </summary>
 /// <remarks>
-/// SQLite's LIKE is case-insensitive for ASCII (as PostgreSQL's LOWER+LIKE is here), so the case tests are
-/// meaningful on the unit DB; wildcard escaping against the real collation is re-checked in integration.
+/// <b>These tests exercise the SQLite fallback, not the production predicate.</b> Production uses
+/// PostgreSQL full-text search (<c>websearch_to_tsquery</c> over a GIN index); <c>ChatDbContext.SearchByBody</c>
+/// falls back to a LIKE substring match on any other provider, because Npgsql's FTS functions have no
+/// SQLite translation.
+///
+/// The two behaviours genuinely differ, and the tests below that turn on it are marked:
+/// substring matching ("deploy" finding "deploying") is a SQLite-only property — the 'simple' text
+/// search configuration does no stemming, so PostgreSQL matches whole lexemes. Anything that depends on
+/// real ranking, real matching or the GIN index belongs in HUB.Chat.IntegrationTests.
+///
+/// What these still prove, and why they are worth keeping: access gating, the blank-term rule, deleted
+/// messages staying out, and the filter combinations — all handler logic, all provider-independent.
 /// </remarks>
 public sealed class SearchMessagesHandlerTests
 {
@@ -33,6 +43,10 @@ public sealed class SearchMessagesHandlerTests
         return (lease, channel, member);
     }
 
+    /// <remarks>
+    /// SQLite fallback only: "deploy" matches "deploying" because LIKE is a substring match. Under
+    /// PostgreSQL's 'simple' configuration there is no stemming, so this prefix would NOT match.
+    /// </remarks>
     [Fact]
     public async Task FindsMessagesContainingTheTerm_CaseInsensitive()
     {
@@ -78,6 +92,10 @@ public sealed class SearchMessagesHandlerTests
             .Handle(new SearchMessagesQuery(channel.Id, "classified", Guid.NewGuid()), Ct));
     }
 
+    /// <remarks>
+    /// SQLite fallback only: guards the LIKE escaping in that branch. The production path parses the
+    /// term with websearch_to_tsquery, where '%' is not a wildcard and needs no escaping.
+    /// </remarks>
     [Fact]
     public async Task WildcardCharactersInTheTermAreTakenLiterally()
     {

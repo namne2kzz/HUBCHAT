@@ -414,12 +414,18 @@ export function relativeDayLabel(start: Date, now: Date = new Date()): string {
  * @returns A valid `HH:mm`, or '' when the input cannot be read as a time.
  */
 export function normaliseTimeInput(raw: string): string {
-  const digits = (raw ?? '').replace(/\D/g, '');
+  const text = raw ?? '';
+  const digits = text.replace(/\D/g, '');
   if (!digits) return '';
 
   let h: number;
   let m: number;
-  if (digits.length <= 2) {         // "9" → 09:00
+  // A colon says where the hour ends, so "9:5" is 09:05 — stripping it first read "95" as an hour.
+  const split = /^\s*(\d{1,2})\s*:\s*(\d{1,2})\s*$/.exec(text);
+  if (split) {
+    h = Number(split[1]);
+    m = Number(split[2]);
+  } else if (digits.length <= 2) {  // "9" → 09:00
     h = Number(digits);
     m = 0;
   } else if (digits.length === 3) { // "930" → 09:30

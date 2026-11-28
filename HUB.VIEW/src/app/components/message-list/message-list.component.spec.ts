@@ -349,7 +349,9 @@ describe('MessageListComponent', () => {
       expect(moreBtn()).not.toBeNull();
       expect(menuItems().length).toBe(0); // closed until clicked
       openMenu();
-      expect(menuItems().map(i => i.textContent?.trim())).toEqual(['Edit message', 'Delete message']);
+      // Edit carries its keyboard hint ("Edit messageE"); Delete has no shortcut.
+      expect(menuItems().map(i => i.textContent?.replace(/\s+/g, ' ').trim()))
+        .toEqual(['Edit messageE', 'Delete message']);
     });
 
     it('shows no … button on someone else\'s message when not a moderator', () => {
@@ -401,13 +403,25 @@ describe('MessageListComponent', () => {
       expect(edits.length).toBe(0);
     });
 
+    /**
+     * Delete takes one of two routes: touch gets a confirm dialog (Delete sits far from Cancel,
+     * out of thumb reach), a pointer gets an undo toast. These force the coarse-pointer branch,
+     * since a headless browser reports a fine one.
+     */
+    const useTouchPointer = () => {
+      const win = fixture.nativeElement.ownerDocument.defaultView as Window;
+      spyOn(win, 'matchMedia').and.callFake((q: string) =>
+        ({ matches: q.includes('pointer: coarse'), media: q } as MediaQueryList));
+    };
+
     it('emits the delete when the confirm dialog is accepted', async () => {
+      useTouchPointer();
       confirmResult = true;
       fixture.componentRef.setInput('messages', [fresh()]);
       fixture.detectChanges();
       openMenu();
 
-      menuItems().find(i => i.textContent?.trim() === 'Delete message')!.click();
+      menuItems().find(i => i.textContent?.trim().startsWith('Delete message'))!.click();
       await confirmSpy.calls.mostRecent().returnValue;
 
       expect(confirmSpy).toHaveBeenCalledWith(jasmine.objectContaining({ tone: 'danger' }));
@@ -415,14 +429,27 @@ describe('MessageListComponent', () => {
     });
 
     it('does not emit the delete when the confirm dialog is cancelled', async () => {
+      useTouchPointer();
       confirmResult = false;
       fixture.componentRef.setInput('messages', [fresh()]);
       fixture.detectChanges();
       openMenu();
 
-      menuItems().find(i => i.textContent?.trim() === 'Delete message')!.click();
+      menuItems().find(i => i.textContent?.trim().startsWith('Delete message'))!.click();
       await confirmSpy.calls.mostRecent().returnValue;
 
+      expect(deletes).toEqual([]);
+    });
+
+    it('offers an undo toast instead of a dialog on a pointer device', () => {
+      fixture.componentRef.setInput('messages', [fresh()]);
+      fixture.detectChanges();
+      openMenu();
+
+      menuItems().find(i => i.textContent?.trim().startsWith('Delete message'))!.click();
+
+      // No dialog, and nothing is sent to the server until the undo window lapses.
+      expect(confirmSpy).not.toHaveBeenCalled();
       expect(deletes).toEqual([]);
     });
 
@@ -533,8 +560,10 @@ describe('MessageListComponent', () => {
       fixture.componentRef.setInput('messages', [fresh()]);
       fixture.detectChanges();
       openMenu();
-      // React is last: its emoji row is a submenu that only opens on hover.
-      expect(menuItems().map(i => i.textContent?.trim())).toEqual(['Reply', 'Forward', 'Pin', 'React']);
+      // Labels carry their keyboard hint ("ReplyR"), and React is last because its emoji row is a
+      // submenu that only opens on hover.
+      expect(menuItems().map(i => i.textContent?.replace(/\s+/g, ' ').trim()))
+        .toEqual(['ReplyR', 'Reply in threadT', 'Forward', 'Pin', 'React']);
     });
 
     it('emits replyToMessage when Reply is picked', () => {
@@ -543,7 +572,7 @@ describe('MessageListComponent', () => {
       fixture.componentRef.setInput('messages', [fresh()]);
       fixture.detectChanges();
       openMenu();
-      menuItems().find(i => i.textContent?.trim() === 'Reply')!.click();
+      menuItems().find(i => i.textContent?.trim() === 'ReplyR')!.click();
       expect(ids).toEqual(['m-alice-0']);
     });
 
@@ -553,7 +582,7 @@ describe('MessageListComponent', () => {
       fixture.componentRef.setInput('messages', [fresh()]);
       fixture.detectChanges();
       openMenu();
-      menuItems().find(i => i.textContent?.trim() === 'Forward')!.click();
+      menuItems().find(i => i.textContent?.trim().startsWith('Forward'))!.click();
       expect(ids).toEqual(['m-alice-0']);
     });
 
@@ -609,7 +638,7 @@ describe('MessageListComponent', () => {
       fixture.componentRef.setInput('messages', [fresh()]);
       fixture.detectChanges();
       openMenu();
-      menuItems().find(i => i.textContent?.trim() === 'Pin')!.click();
+      menuItems().find(i => i.textContent?.trim().startsWith('Pin'))!.click();
       expect(events).toEqual([{ messageId: 'm-alice-0', pin: true }]);
     });
 

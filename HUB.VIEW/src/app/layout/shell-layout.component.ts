@@ -3,6 +3,8 @@ import {
   OnInit, signal, viewChild,
 } from '@angular/core';
 import { DatePipe,DOCUMENT, NgClass } from '@angular/common';
+import { MessageService } from '../services/message.service';
+import { SendQueueService } from '../core/services/send-queue.service';
 import { Router, RouterOutlet } from '@angular/router';
 import { catchError, forkJoin, of } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -22,6 +24,8 @@ import { StorageService } from '../core/services/storage.service';
 import { KeyboardInsetService } from '../core/services/keyboard-inset.service';
 import { StorageKeys } from '../core/constants/storage-keys.constant';
 import { ChannelDto, ChannelType } from '../models/channel.model';
+import { MessageDto } from '../models/message.model';
+import { HighlightSegment, highlightSegments, snippetAround } from '../utils/search-highlight.util';
 import { DirectoryUser, UserMemberships } from '../models/directory.model';
 import { NotificationDto, NotificationType } from '../models/notification.model';
 import { stripBakedUtc } from '../utils/reminder-preview.util';
@@ -48,6 +52,8 @@ export type SideTab = 'channels' | 'notifications' | 'calendar';
 })
 export class ShellLayoutComponent implements OnInit {
   protected readonly auth         = inject(AuthService);
+  private readonly sendQueue      = inject(SendQueueService);
+  private readonly messageSvc     = inject(MessageService);
   protected readonly realtime     = inject(RealtimeService);
   protected readonly notification = inject(NotificationService);
   protected readonly presence     = inject(PresenceService);
@@ -187,6 +193,15 @@ export class ShellLayoutComponent implements OnInit {
 
   // ── Search ───────────────────────────────────────────────────────────────
   protected readonly searchQuery = signal('');
+
+  /** Workspace-wide message hits for the current term; empty until one settles. */
+  protected readonly messageResults = signal<MessageDto[]>([]);
+
+  /** True while a message search is pending, so the section can show a skeleton rather than nothing. */
+  protected readonly messageSearchLoading = signal(false);
+
+  /** Pending debounce timer for {@link scheduleMessageSearch}. */
+  private messageSearchTimer?: ReturnType<typeof setTimeout>;
 
   // ── Current-user memberships (for permission checks) ─────────────────────
   /** Cached memberships response; populated once on init. */
@@ -397,6 +412,10 @@ export class ShellLayoutComponent implements OnInit {
 
   ngOnInit(): void {
     this.keyboardInset.start();
+    // The channel page restores the queue so it can draw the pending rows, but a session that
+    // opens on Calendar or Activity never reaches it — and the messages sit undelivered. The
+    // shell flushes regardless of where the user lands; the page still owns the rendering.
+    void this.flushPendingSends();
     this.subscribeDialogRequests();
     this.realtime.connect();
     this.notification.list().subscribe();
@@ -412,6 +431,29 @@ export class ShellLayoutComponent implements OnInit {
     // Load the current user's own custom status (CF-19) so it shows after a reload, not just after a set.
     const selfId = this.auth.currentUser()?.id;
     if (selfId) this.presence.fetchCustomStatuses([selfId]).subscribe();
+  }
+
+  /**
+   * Sends anything a previous session left queued, wherever the user lands. Deliberately does
+   * not touch any timeline: the open channel redraws from the server response, and a queued
+   * message for a channel that is not open has nowhere to be drawn.
+   *
+   * Each send keeps its original idempotency key, so a message the server already accepted
+   * comes back as that message rather than a duplicate.
+   */
+  private async flushPendingSends(): Promise<void> {
+    if (this.document.defaultView?.navigator.onLine === false) return;
+    const authorId = this.auth.currentUser()?.id;
+    if (!authorId) return;
+
+    const entries = await this.sendQueue.list(authorId);
+    for (const e of entries) {
+      this.messageSvc.send(e.channelId, e.request).subscribe({
+        next: () => void this.sendQueue.remove(e.clientMessageId),
+        // Leave it queued: the next reconnect or reload tries again, and list() expires it.
+        error: () => undefined,
+      });
+    }
   }
 
   // ── Tab navigation ────────────────────────────────────────────────────────
@@ -691,11 +733,83 @@ export class ShellLayoutComponent implements OnInit {
   // ── Search ───────────────────────────────────────────────────────────────
   /** Updates the sidebar search query from native input event. @param event Input event. */
   protected onSearchInput(event: Event): void {
-    this.searchQuery.set((event.target as HTMLInputElement).value);
+    const value = (event.target as HTMLInputElement).value;
+    this.searchQuery.set(value);
+    this.scheduleMessageSearch(value);
   }
 
   /** Clears the sidebar search. */
-  protected clearSearch(): void { this.searchQuery.set(''); }
+  protected clearSearch(): void {
+    this.searchQuery.set('');
+    this.scheduleMessageSearch('');
+  }
+
+  /**
+   * Debounces the message search. Channel and people filtering is local and instant, but this one
+   * is a request per keystroke otherwise — and a two-character term matches most of the history,
+   * so it is also the most expensive query to fire by accident.
+   * @param term The raw search text.
+   */
+  private scheduleMessageSearch(term: string): void {
+    clearTimeout(this.messageSearchTimer);
+    const q = term.trim();
+    // Below three characters the result set is noise, and the user is still typing.
+    if (q.length < 3 || !this.workspaceId()) {
+      this.messageResults.set([]);
+      this.messageSearchLoading.set(false);
+      return;
+    }
+    this.messageSearchLoading.set(true);
+    this.messageSearchTimer = setTimeout(() => this.runMessageSearch(q), 300);
+  }
+
+  /**
+   * Runs the workspace-wide message search for a settled term.
+   * @param term Trimmed search text, at least three characters.
+   */
+  private runMessageSearch(term: string): void {
+    this.messageSvc.searchWorkspace(this.workspaceId(), term)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: results => {
+          // A slower earlier request must not overwrite a newer term's results.
+          if (this.searchQuery().trim() !== term) return;
+          this.messageResults.set(results);
+          this.messageSearchLoading.set(false);
+        },
+        // A failed search shows no results rather than a stuck spinner; the error interceptor
+        // already raises the connection banner when the server is actually unreachable.
+        error: () => {
+          this.messageResults.set([]);
+          this.messageSearchLoading.set(false);
+        },
+      });
+  }
+
+  /** Opens the channel a search result belongs to and jumps to that message. */
+  protected openMessageResult(message: MessageDto): void {
+    this.channelSvc.requestOpenMessage(message.channelId, message.id);
+    void this.router.navigate(['/', this.orgAlias(), 'channels']);
+  }
+
+  /**
+   * Name of the channel a search result came from, so a hit is attributable without opening it.
+   * @param channelId Channel the message belongs to.
+   */
+  protected resultChannelName(channelId: string): string {
+    const ch = this.channels().find(c => c.id === channelId);
+    return ch ? this.channelLabel(ch) : 'Unknown channel';
+  }
+
+  /**
+   * A result's body as highlighted runs, trimmed to a snippet around the first match.
+   * @param body The message text.
+   * @returns Segments to render; matched runs carry `match: true`.
+   */
+  protected resultSegments(body: string): HighlightSegment[] {
+    const term = this.searchQuery().trim();
+    return highlightSegments(snippetAround(body, term), term);
+  }
 
   // ── Private ──────────────────────────────────────────────────────────────
 

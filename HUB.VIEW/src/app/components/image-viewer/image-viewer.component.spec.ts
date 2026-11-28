@@ -3,6 +3,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ImageViewerComponent } from './image-viewer.component';
 import { ImageViewerService } from '../../core/services/image-viewer.service';
+import { ConfigService } from '../../core/services/config.service';
 import { AttachmentDto, AttachmentKind } from '../../models/message.model';
 
 /**
@@ -21,7 +22,11 @@ describe('ImageViewerComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [ImageViewerComponent],
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideHttpClient(), provideHttpClientTesting(),
+        // The viewer resolves attachment URLs through FileService, which reads apiBaseUrl.
+        { provide: ConfigService, useValue: { apiBaseUrl: '', hubUrl: '', dashboardUrl: '' } },
+      ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(ImageViewerComponent);

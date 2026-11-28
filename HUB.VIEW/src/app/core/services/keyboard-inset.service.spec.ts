@@ -12,12 +12,13 @@ describe('KeyboardInsetService', () => {
   const setup = (vv: Partial<VisualViewport> | null, innerHeight = 800) => {
     const listeners: Record<string, (() => void)[]> = {};
     const root = { style: { setProperty: jasmine.createSpy('setProperty') } };
-    const viewport = vv && {
-      ...vv,
+    // Augmented in place, not spread into a copy: a test that mutates vv.height after setup
+    // (to simulate the keyboard opening) must change the object the service actually reads.
+    const viewport = vv && Object.assign(vv, {
       addEventListener: (type: string, fn: () => void) => {
         (listeners[type] ??= []).push(fn);
       },
-    };
+    });
     const doc = {
       documentElement: root,
       defaultView: { visualViewport: viewport ?? undefined, innerHeight },

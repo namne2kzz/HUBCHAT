@@ -120,3 +120,49 @@
     padding-inline: 10px;
   }
 }
+
+/* ── Global message search results ────────────────────────────────────────
+   A result is two stacked lines, not the single row the other nav items use: the channel name
+   answers "where is this?" and the snippet answers "is this the one?", and both are needed before
+   the user commits to a navigation. */
+.msg-result {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+  /* The base .nav-item centres a single line; these rows are taller and read from the top. */
+  height: auto;
+  padding-block: 7px;
+  text-align: left;
+}
+
+.msg-result-channel {
+  font-size: var(--fs-label);
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.msg-result-body {
+  /* Two lines maximum: enough to recognise the message, not enough to crowd out the next result. */
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: var(--fs-meta);
+  line-height: 1.35;
+  color: var(--text-secondary);
+  white-space: normal;
+  word-break: break-word;
+}
+
+/* <mark>'s UA default is a yellow background that ignores the theme; this keeps the emphasis but
+   lets dark mode stay dark. */
+.msg-result-mark {
+  background: var(--accent-soft);
+  color: var(--text-primary);
+  font-weight: 600;
+  border-radius: 3px;
+  padding: 0 1px;
+}
+
+.msg-result-skeletons { display: flex; flex-direction: column; gap: 10px; padding: 4px 8px; }
+.msg-result-skeleton  { display: flex; flex-direction: column; gap: 5px; }

@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ConfigService } from '../../core/services/config.service';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComposerSubmit, MessageInputComponent } from './message-input.component';
@@ -60,7 +61,11 @@ describe('MessageInputComponent', () => {
     localStorage.clear(); // drafts (CF-17) persist here; isolate each test
     await TestBed.configureTestingModule({
       imports: [MessageInputComponent],
-      providers: [provideHttpClient(), provideHttpClientTesting()], // FileService (attachments) needs HttpClient
+      providers: [
+        // PresenceService reads apiBaseUrl at construction; without a stub the real
+        // ConfigService has no loaded config and the component dies before any assertion.
+        { provide: ConfigService, useValue: { apiBaseUrl: '', hubUrl: '', dashboardUrl: '' } },
+provideHttpClient(), provideHttpClientTesting()], // FileService (attachments) needs HttpClient
     }).compileComponents();
 
     fixture = TestBed.createComponent(MessageInputComponent);
@@ -570,7 +575,12 @@ describe('MessageInputComponent — attachments', () => {
     files = jasmine.createSpyObj<FileService>('FileService', ['upload', 'getDownloadUrl']);
     await TestBed.configureTestingModule({
       imports: [MessageInputComponent],
-      providers: [{ provide: FileService, useValue: files }],
+      providers: [
+        provideHttpClient(), provideHttpClientTesting(),
+        // PresenceService (via the @mention list) resolves apiBaseUrl at construction.
+        { provide: ConfigService, useValue: { apiBaseUrl: '', hubUrl: '', dashboardUrl: '' } },
+        { provide: FileService, useValue: files },
+      ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(MessageInputComponent);
@@ -588,7 +598,8 @@ describe('MessageInputComponent — attachments', () => {
     files.upload.and.returnValue(of('file-1'));
     pick(new File(['x'], 'pic.png', { type: 'image/png' }));
 
-    expect(files.upload).toHaveBeenCalledWith(jasmine.any(File), 'w1', 'c1');
+    // The fourth argument is the progress callback that drives the per-attachment percentage.
+    expect(files.upload).toHaveBeenCalledWith(jasmine.any(File), 'w1', 'c1', jasmine.any(Function));
     expect(inner().attachments().length).toBe(1);
     expect(inner().attachments()[0].status).toBe('done');
   });

@@ -153,8 +153,10 @@ describe('AvatarMenuComponent', () => {
     expect(text).toContain('admin@dashboard.local');
   });
 
-  it('offers "Set a status" when none is set, and the status text when one is', () => {
-    expect(fixture.nativeElement.textContent).toContain('Set a status');
+  it('reads "No status" when none is set, and the status text when one is', () => {
+    // The row is labelled by what it shows, not by what clicking it does: "Set a status" named
+    // the action but never answered "what is my status?".
+    expect(fixture.nativeElement.textContent).toContain('No status');
 
     fixture.componentRef.setInput('customStatusText', 'In a meeting');
     fixture.detectChanges();

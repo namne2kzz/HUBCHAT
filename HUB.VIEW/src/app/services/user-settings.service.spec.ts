@@ -100,10 +100,25 @@ describe('UserSettingsService notifications', () => {
       // 2026-11-22 is a Sunday, so adding `day` lands on that weekday.
       const d = new Date(2026, 10, 22 + day, hour, minute, 0);
       jasmine.clock().mockDate(d);
+      // muted() is a computed keyed off the service's minute timer, so moving the clock alone
+      // leaves the cached value in place. Run the real interval, as a minute passing would.
+      jasmine.clock().tick(60_000);
       return d;
     };
 
-    beforeEach(() => jasmine.clock().install());
+    // Installed before the service is built, so its minute timer is the mocked one and tick()
+    // actually fires it — muted() is a computed that only re-evaluates when that timer ticks.
+    beforeEach(() => {
+      jasmine.clock().uninstall();
+      jasmine.clock().install();
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        providers: [
+          { provide: RealtimeService, useValue: { connectionState: () => 'disconnected', setStatus: () => Promise.resolve() } },
+        ],
+      });
+      service = TestBed.inject(UserSettingsService);
+    });
     afterEach(() => jasmine.clock().uninstall());
 
     it('applies every day when no day list is set', () => {

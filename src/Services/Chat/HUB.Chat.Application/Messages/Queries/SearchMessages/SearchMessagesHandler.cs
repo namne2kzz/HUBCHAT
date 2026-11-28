@@ -1,6 +1,7 @@
 using HUB.Chat.Application.Channels.Authorization;
 using HUB.Chat.Application.Common.Interfaces;
 using HUB.Chat.Application.Messages.DTOs;
+using HUB.Chat.Domain.Entities;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 
@@ -10,10 +11,13 @@ namespace HUB.Chat.Application.Messages.Queries.SearchMessages;
 /// <param name="db">Chat persistence context.</param>
 public sealed class SearchMessagesHandler(IChatDbContext db) : IRequestHandler<SearchMessagesQuery, IReadOnlyList<MessageDto>>
 {
-    /// <summary>Returns matching non-deleted messages (newest first), after checking read access.</summary>
+    /// <summary>Returns matching non-deleted messages, after checking read access.</summary>
     /// <param name="request">The query.</param>
     /// <param name="ct">Cancellation token.</param>
-    /// <returns>Matching messages, newest first; empty for a blank term.</returns>
+    /// <returns>
+    /// Matching messages — most relevant first when a term was given, newest first when only filters
+    /// were; empty when neither was supplied.
+    /// </returns>
     public async Task<IReadOnlyList<MessageDto>> Handle(SearchMessagesQuery request, CancellationToken ct)
     {
         var term = request.Term.Trim();
@@ -32,22 +36,19 @@ public sealed class SearchMessagesHandler(IChatDbContext db) : IRequestHandler<S
             .Include(m => m.Attachments)
             .Where(m => m.ChannelId == request.ChannelId && m.DeletedAt == null);
 
-        if (term.Length > 0)
-        {
-            // EF.Functions.Like → PostgreSQL match. Escape the LIKE wildcards in the user's term so
-            // "100%" searches for the literal text, not "100 then anything".
-            var pattern = "%" + term.ToLower().Replace(@"\", @"\\").Replace("%", @"\%").Replace("_", @"\_") + "%";
-            query = query.Where(m => EF.Functions.Like(m.Body.ToLower(), pattern, "\\"));
-        }
-
         if (request.FromUserId is { } authorId) query = query.Where(m => m.AuthorId == authorId);
         if (request.HasFile is { } hasFile)
             query = hasFile ? query.Where(m => m.Attachments.Any()) : query.Where(m => !m.Attachments.Any());
         if (request.After is { } after)   query = query.Where(m => m.CreatedAt >= after);
         if (request.Before is { } before) query = query.Where(m => m.CreatedAt < before);
 
-        var messages = await query
-            .OrderByDescending(m => m.CreatedAt).ThenByDescending(m => m.Id)
+        // Filters first, then the text predicate: SearchByBody also applies the ordering, so anything
+        // added after it would be appended to the sort rather than narrowing it.
+        IQueryable<Message> ordered = term.Length > 0
+            ? db.SearchByBody(query, term)
+            : query.OrderByDescending(m => m.CreatedAt).ThenByDescending(m => m.Id);
+
+        var messages = await ordered
             .Take(limit)
             .ToListAsync(ct);
 

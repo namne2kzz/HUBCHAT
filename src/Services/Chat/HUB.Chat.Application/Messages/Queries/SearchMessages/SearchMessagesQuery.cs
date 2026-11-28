@@ -3,7 +3,7 @@ using MediatR;
 
 namespace HUB.Chat.Application.Messages.Queries.SearchMessages;
 
-/// <summary>Searches a channel's messages by body text (case-insensitive substring), with optional filters.</summary>
+/// <summary>Searches a channel's messages by body text (PostgreSQL full-text), with optional filters.</summary>
 /// <param name="ChannelId">Channel to search.</param>
 /// <param name="Term">Search text (trimmed; blank returns nothing unless a filter narrows the set).</param>
 /// <param name="ActingUserId">Requesting user (must be able to read the channel).</param>
