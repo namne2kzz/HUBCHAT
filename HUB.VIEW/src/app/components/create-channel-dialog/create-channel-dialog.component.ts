@@ -11,6 +11,7 @@ import { DirectoryService } from '../../services/directory.service';
 import { ChannelDto, ChannelType } from '../../models/channel.model';
 import { DirectoryUser } from '../../models/directory.model';
 import { isValidChannelName, normalizeChannelName } from '../../utils/channel-name.util';
+import { UserAvatarComponent } from '../user-avatar/user-avatar.component';
 
 /** Longest channel name the server accepts (CreateChannelValidator). */
 const MAX_NAME_LEN = 100;
@@ -27,7 +28,7 @@ const NAME_WARN_AT = 20;
 @Component({
   selector: 'app-create-channel-dialog',
   standalone: true,
-  imports: [FormsModule],
+  imports: [FormsModule, UserAvatarComponent],
   templateUrl: './create-channel-dialog.component.html',
   styleUrl: './create-channel-dialog.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

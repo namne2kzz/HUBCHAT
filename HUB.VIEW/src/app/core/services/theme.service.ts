@@ -11,16 +11,19 @@ export type ThemeChoice = Theme | 'system';
  * The accent hue, chosen independently of light/dark. Each is a palette in
  * `styles/theme.css` under `html[data-accent]`; the surfaces still come from the theme.
  */
-export type Accent = 'orange' | 'blue' | 'violet' | 'green' | 'rose';
+export type Accent = 'orange' | 'blue' | 'violet' | 'green' | 'rose' | 'teal' | 'slate';
 
 /** Accent options, in the order the Appearance pane lists them. */
 export const ACCENTS: readonly { value: Accent; label: string; swatch: string }[] = [
   // The swatch is the light-mode solid, so the chip looks the same in either theme.
   { value: 'orange', label: 'Orange', swatch: '#FF6A1A' },
-  { value: 'blue',   label: 'Blue',   swatch: '#1D4ED8' },
-  { value: 'violet', label: 'Violet', swatch: '#6D28D9' },
-  { value: 'green',  label: 'Green',  swatch: '#15803D' },
-  { value: 'rose',   label: 'Rose',   swatch: '#BE123C' },
+  { value: 'blue',   label: 'Blue',   swatch: '#3B82F6' },
+  { value: 'violet', label: 'Violet', swatch: '#9168F7' },
+  { value: 'green',  label: 'Green',  swatch: '#16A34A' },
+  { value: 'rose',   label: 'Rose',   swatch: '#F43F5E' },
+  // Carried over from DASHBOARD so the two apps offer the same hues.
+  { value: 'teal',   label: 'Teal',   swatch: '#0D9488' },
+  { value: 'slate',  label: 'Slate',  swatch: '#64748B' },
 ];
 
 /** NHub's own brand hue — no `data-accent` attribute is set for it. */

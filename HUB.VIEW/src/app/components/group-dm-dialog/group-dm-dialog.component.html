@@ -29,7 +29,8 @@
     <div class="gdm-list">
       @for (m of results(); track m.id) {
         <button type="button" class="gdm-item" (click)="add(m)" [disabled]="selected().length >= MAX">
-          <span class="gdm-avatar">{{ m.name.charAt(0).toUpperCase() }}</span>
+          <app-user-avatar class="gdm-avatar" [name]="m.name"
+                           [avatarUrl]="m.avatarUrl" [avatarClass]="m.avatarClass" />
           <span class="gdm-meta">
             <span class="gdm-name">{{ m.name }}</span>
             <span class="gdm-email">{{ m.email }}</span>

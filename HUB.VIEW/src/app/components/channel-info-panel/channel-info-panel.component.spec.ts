@@ -26,12 +26,13 @@ describe('ChannelInfoPanelComponent — archive', () => {
     isMember: true, otherUserId: null, myRole: ChannelMemberRole.Owner, ...over,
   } as ChannelDto);
 
-  function mount(ch: ChannelDto): void {
+  function mount(ch: ChannelDto, displayName?: string): void {
     fixture = TestBed.createComponent(ChannelInfoPanelComponent);
     component = fixture.componentInstance;
     fixture.componentRef.setInput('channel', ch);
     fixture.componentRef.setInput('channelId', ch.id);
     fixture.componentRef.setInput('currentUserId', 'u1');
+    if (displayName !== undefined) fixture.componentRef.setInput('displayName', displayName);
     fixture.detectChanges();
   }
 
@@ -131,4 +132,27 @@ describe('ChannelInfoPanelComponent — archive', () => {
       expect((component as unknown as { archiving(): boolean }).archiving()).toBeFalse();
     });
   });
+
+  describe('header name', () => {
+    it('shows the stored name for an ordinary channel', () => {
+      mount(channel({ name: 'General' }));
+
+      expect(component['headerName']()).toBe('General');
+    });
+
+    it('prefers the resolved name a caller supplies', () => {
+      // A DM's stored name is the internal dm-{id}-{id} slug; the page resolves it to a person.
+      mount(channel({ type: ChannelType.Dm, name: 'dm-aaa-bbb' }), 'Dev User');
+
+      expect(component['headerName']()).toBe('Dev User');
+    });
+
+    it('falls back to the stored name when the resolved one is still empty', () => {
+      // The member list has not arrived yet. A blank header would be worse than the slug.
+      mount(channel({ type: ChannelType.Dm, name: 'dm-aaa-bbb' }), '');
+
+      expect(component['headerName']()).toBe('dm-aaa-bbb');
+    });
+  });
+
 });

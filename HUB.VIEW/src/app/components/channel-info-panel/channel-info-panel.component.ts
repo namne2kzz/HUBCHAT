@@ -49,6 +49,14 @@ export class ChannelInfoPanelComponent implements OnInit, AfterViewInit {
   readonly channelId     = input.required<string>();
   readonly currentUserId = input.required<string>();
   readonly initialTab    = input<InfoTab>('about');
+  /**
+   * What to call this channel in the header. A DM's stored `name` is the internal
+   * `dm-{id}-{id}` slug, which the page has already resolved to the other person's name.
+   */
+  readonly displayName   = input<string>('');
+
+  /** The header title: the resolved name when the caller supplies one, else the stored name. */
+  protected readonly headerName = computed(() => this.displayName() || this.channel().name);
 
   readonly closed             = output<void>();
   readonly memberCountChanged = output<number>();

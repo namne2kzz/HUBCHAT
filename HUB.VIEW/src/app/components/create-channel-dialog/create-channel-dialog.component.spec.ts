@@ -35,7 +35,7 @@ describe('CreateChannelDialogComponent', () => {
 
   const user = (id: string, name: string): DirectoryUser => ({
     id, name, email: `${name.toLowerCase()}@dashboard.local`,
-    avatarClass: 'bg-blue-600', isGlobalAdmin: false, isDeleted: false,
+    avatarClass: 'bg-blue-600', avatarUrl: null, isGlobalAdmin: false, isDeleted: false,
   });
 
   /** Reaches the protected members the template binds to. */

@@ -142,16 +142,10 @@
 
 /* Own bubble */
 .bubble-me {
-  /* Derived from --bubble-me-bg rather than hand-written, so the five non-default accents
-     (blue, violet, green, rose) keep the gradient instead of falling back to flat colour.
-     The light end is a 5% white mix. Measured across all five accents in both themes: 12%
-     dropped dark green to 4.04:1 and dark orange to 4.49, 7% left green at 4.42. Green starts
-     at only 5.02 flat, so it sets the ceiling for how far the gradient can lift. Deliberately NOT --accent-gradient — that one's
-     light end carries white at 2.45:1, fine behind a Send icon, not behind a paragraph. */
-  background: linear-gradient(
-    135deg,
-    color-mix(in srgb, var(--bubble-me-bg) 95%, white) 0%,
-    var(--bubble-me-bg) 100%);
+  /* A tinted panel rather than a solid block of accent: at paragraph length a saturated fill
+     is tiring to read, and the border plus right alignment already say whose message it is.
+     Flat, not a gradient — the old one lifted a dark fill, which a pale one has no room for. */
+  background: var(--bubble-me-bg);
   border: 1px solid var(--bubble-me-border);
   color: var(--bubble-me-text);
 }

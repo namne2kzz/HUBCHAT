@@ -9,6 +9,7 @@ import { DirectoryService } from '../../services/directory.service';
 import { PresenceService } from '../../services/presence.service';
 import { ChannelMemberDto, ChannelMemberRole } from '../../models/channel.model';
 import { DirectoryUser } from '../../models/directory.model';
+import { UserAvatarComponent } from '../user-avatar/user-avatar.component';
 
 interface MemberRow {
   dto: ChannelMemberDto;
@@ -24,7 +25,7 @@ interface MemberRow {
 @Component({
   selector: 'app-channel-members-panel',
   standalone: true,
-  imports: [],
+  imports: [UserAvatarComponent],
   templateUrl: './channel-members-panel.component.html',
   styleUrl: './channel-members-panel.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

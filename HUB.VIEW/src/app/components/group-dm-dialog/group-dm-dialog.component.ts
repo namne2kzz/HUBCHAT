@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, HostListener, input, output, signal } from '@angular/core';
 import { DirectoryUser } from '../../models/directory.model';
+import { UserAvatarComponent } from '../user-avatar/user-avatar.component';
 
 /**
  * "New group message" dialog: pick 2–7 people to open a group direct message.
@@ -8,7 +9,7 @@ import { DirectoryUser } from '../../models/directory.model';
 @Component({
   selector: 'app-group-dm-dialog',
   standalone: true,
-  imports: [],
+  imports: [UserAvatarComponent],
   templateUrl: './group-dm-dialog.component.html',
   styleUrl: './group-dm-dialog.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -1,3 +1,4 @@
+import { UserAvatarComponent } from '../user-avatar/user-avatar.component';
 import {
   ChangeDetectionStrategy, Component, ElementRef, HostListener, inject, input, output, signal,
   viewChildren,
@@ -24,7 +25,7 @@ interface PresenceOption {
 @Component({
   selector: 'app-avatar-menu',
   standalone: true,
-  imports: [],
+  imports: [UserAvatarComponent],
   templateUrl: './avatar-menu.component.html',
   styleUrl: './avatar-menu.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -36,6 +37,10 @@ export class AvatarMenuComponent {
   readonly userName = input<string>('');
   /** Email shown under the name. */
   readonly userEmail = input<string>('');
+  /** Uploaded picture, or null to fall back to the colour class. */
+  readonly avatarUrl = input<string | null>(null);
+  /** Avatar colour class chosen in DASHBOARD. */
+  readonly avatarClass = input<string>('avatar-accent');
   /** Viewport y of the anchor (the rail avatar), so the menu sits beside it. */
   readonly anchorBottom = input<number>(0);
   /** The user's custom status text, when they have one set. */

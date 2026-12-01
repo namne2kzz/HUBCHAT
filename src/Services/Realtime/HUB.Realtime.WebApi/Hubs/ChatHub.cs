@@ -129,6 +129,36 @@ public sealed class ChatHub(
         });
     }
 
+    /// <summary>
+    /// Rings everyone else in a channel: a call has started and they may join.
+    /// </summary>
+    /// <param name="channelId">Channel whose call room is open.</param>
+    /// <remarks>
+    /// Only a signal — it carries no token and grants nothing. A recipient who acts on it still has
+    /// to ask <c>/api/v1/calls/token</c>, which re-checks membership, so a forged ring buys nothing
+    /// but a dismissable prompt. The caller must already be subscribed to the channel group, which
+    /// JoinChannel gates on membership.
+    /// </remarks>
+    public Task RingChannel(Guid channelId) =>
+        Clients.OthersInGroup(ChannelGroup(channelId)).SendAsync(
+            "callStarted", new { channelId, byUserId = CurrentUserId() });
+
+    /// <summary>Tells the channel the caller has left the call room.</summary>
+    /// <param name="channelId">Channel whose call the caller left.</param>
+    /// <remarks>
+    /// The SFU knows who is in a room, but the people who never joined do not — this is what clears
+    /// a ringing prompt on the devices that ignored it.
+    /// </remarks>
+    public Task EndCall(Guid channelId) =>
+        Clients.OthersInGroup(ChannelGroup(channelId)).SendAsync(
+            "callEnded", new { channelId, byUserId = CurrentUserId() });
+
+    /// <summary>Declines a ringing call, so the caller sees it was refused rather than timing out.</summary>
+    /// <param name="channelId">Channel whose call is being declined.</param>
+    public Task DeclineCall(Guid channelId) =>
+        Clients.OthersInGroup(ChannelGroup(channelId)).SendAsync(
+            "callDeclined", new { channelId, byUserId = CurrentUserId() });
+
     private Guid? CurrentUserId()
     {
         var raw = Context.User?.FindFirstValue("uid") ?? Context.User?.FindFirstValue(ClaimTypes.NameIdentifier);

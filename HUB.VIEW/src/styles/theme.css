@@ -100,7 +100,10 @@
   --bg-surface-2: var(--gray-50);
   --bg-sunken:    var(--gray-25);
   --bg-hover:     rgba(23, 23, 22, 0.045);
-  --bg-active:    var(--orange-50);
+  /* Follows the accent rather than naming orange: every accent block redefines
+     --accent-subtle, so an active row is tinted with the chosen hue instead of staying
+     orange after the user picks blue. */
+  --bg-active:    var(--accent-subtle);
   --bg-overlay:   rgba(11, 11, 10, 0.45);
 
   /* Vien */
@@ -131,10 +134,9 @@
   /* Bong bong chat - minh = cam (diu bot cho do choi), doi phuong = xam nhat */
   /* orange-700, not a lightened orange-500: the redesign measured white on this at 5.5:1 (AA),
      where ink-on-orange-500 passed contrast but read as a loud block. Deeper + white is calmer. */
-  --bubble-me-bg:       var(--orange-700);
-
-  --bubble-me-text:     var(--gray-0);
-  --bubble-me-border:   transparent;
+  --bubble-me-bg:       var(--accent-subtle);
+  --bubble-me-text:     var(--text-primary);
+  --bubble-me-border:   var(--accent-soft);
   --bubble-them-bg:     var(--gray-50);
   --bubble-them-text:   var(--ink);
   --bubble-them-border: var(--gray-100);
@@ -217,10 +219,9 @@
   --accent-gradient: linear-gradient(135deg, var(--orange-300) 0%, var(--orange-500) 100%);
 
   /* #B8410C from the redesign tokens: white on it is 5.5:1. */
-  --bubble-me-bg:       #B8410C;
-
-  --bubble-me-text:     var(--gray-0);
-  --bubble-me-border:   transparent;
+  --bubble-me-bg:       var(--accent-subtle);
+  --bubble-me-text:     var(--text-primary);
+  --bubble-me-border:   var(--accent-soft);
   --bubble-them-bg:     var(--gray-900);
   --bubble-them-text:   var(--gray-25);
   --bubble-them-border: var(--gray-800);
@@ -368,16 +369,17 @@
 
 /* ── Blue ─────────────────────────────────────────────────────────────────── */
 :root[data-accent="blue"], :root[data-theme="light"][data-accent="blue"] {
-  --accent:          #1D4ED8;   /* white on it: 6.70:1 */
-  --accent-hover:    #1E40AF;
+  --accent:          #3B82F6;   /* ink on it: 4.88:1 (white only 3.68) */
+  --accent-hover:    #2563EB;
   --accent-soft:     #DBE6FB;
   --accent-subtle:   #EFF4FE;
-  --accent-text:     #1D4ED8;   /* on --accent-subtle: 6.08:1 · on white: 6.70:1 */
-  --accent-contrast: #FFFFFF;   /* 6.70:1, vs ink 2.68:1 */
-  --accent-gradient: linear-gradient(135deg, #3B82F6 0%, #1D4ED8 100%);
-  --bubble-me-bg:    #1E40AF;   /* white on it: 8.72:1 */
-  --bubble-me-text:  #FFFFFF;
-  --badge:           #1D4ED8;
+  --accent-text:     #1D4ED8;
+  --accent-contrast: var(--ink);
+  --accent-gradient: linear-gradient(135deg, #60A5FA 0%, #3B82F6 100%);
+  --bubble-me-bg:    var(--accent-subtle);
+  --bubble-me-text:  var(--text-primary);
+  --bubble-me-border: var(--accent-soft);
+  --badge:           #3B82F6;
 }
 :root[data-theme="dark"][data-accent="blue"] {
   --accent:          #3B82F6;
@@ -387,23 +389,25 @@
   --accent-text:     #60A5FA;   /* on --accent-soft: 6.11:1 · on surface: 5.96:1 */
   --accent-contrast: #171716;   /* ink 4.88:1; white would be only 3.68:1 */
   --accent-gradient: linear-gradient(135deg, #60A5FA 0%, #2563EB 100%);
-  --bubble-me-bg:    #1D4ED8;   /* white on it: 6.70:1 */
-  --bubble-me-text:  #FFFFFF;
+  --bubble-me-bg:    var(--accent-subtle);
+  --bubble-me-text:  var(--text-primary);
+  --bubble-me-border: var(--accent-soft);
   --badge:           #3B82F6;
 }
 
 /* ── Violet ───────────────────────────────────────────────────────────────── */
 :root[data-accent="violet"], :root[data-theme="light"][data-accent="violet"] {
-  --accent:          #6D28D9;   /* white on it: 7.10:1 */
-  --accent-hover:    #5B21B6;
+  --accent:          #9168F7;   /* ink on it: 4.72:1 (white only 3.80) */
+  --accent-hover:    #7C3AED;
   --accent-soft:     #E6DCFC;
   --accent-subtle:   #F3EEFE;
-  --accent-text:     #6D28D9;   /* on --accent-subtle: 6.25:1 · on white: 7.10:1 */
-  --accent-contrast: #FFFFFF;   /* 7.10:1, vs ink 2.53:1 */
-  --accent-gradient: linear-gradient(135deg, #8B5CF6 0%, #6D28D9 100%);
-  --bubble-me-bg:    #5B21B6;   /* white on it: 8.98:1 */
-  --bubble-me-text:  #FFFFFF;
-  --badge:           #6D28D9;
+  --accent-text:     #6D28D9;
+  --accent-contrast: var(--ink);
+  --accent-gradient: linear-gradient(135deg, #A78BFA 0%, #9168F7 100%);
+  --bubble-me-bg:    var(--accent-subtle);
+  --bubble-me-text:  var(--text-primary);
+  --bubble-me-border: var(--accent-soft);
+  --badge:           #9168F7;
 }
 :root[data-theme="dark"][data-accent="violet"] {
   --accent:          #A78BFA;
@@ -413,23 +417,25 @@
   --accent-text:     #C4B5FD;   /* on --accent-soft: 8.93:1 · on surface: 8.21:1 */
   --accent-contrast: #171716;   /* ink 6.59:1; white would be only 2.72:1 */
   --accent-gradient: linear-gradient(135deg, #C4B5FD 0%, #8B5CF6 100%);
-  --bubble-me-bg:    #6D28D9;   /* white on it: 7.10:1 */
-  --bubble-me-text:  #FFFFFF;
+  --bubble-me-bg:    var(--accent-subtle);
+  --bubble-me-text:  var(--text-primary);
+  --bubble-me-border: var(--accent-soft);
   --badge:           #A78BFA;
 }
 
 /* ── Green ────────────────────────────────────────────────────────────────── */
 :root[data-accent="green"], :root[data-theme="light"][data-accent="green"] {
-  --accent:          #15803D;   /* white on it: 5.02:1 */
-  --accent-hover:    #166534;
+  --accent:          #16A34A;   /* ink on it: 5.44:1 (white only 3.30) */
+  --accent-hover:    #15803D;
   --accent-soft:     #D6EDDD;
   --accent-subtle:   #EAF7EE;
-  --accent-text:     #15803D;   /* on --accent-subtle: 4.55:1 · on white: 5.02:1 */
-  --accent-contrast: #FFFFFF;   /* 5.02:1, vs ink 3.58:1 */
-  --accent-gradient: linear-gradient(135deg, #22C55E 0%, #15803D 100%);
-  --bubble-me-bg:    #166534;   /* white on it: 7.13:1 */
-  --bubble-me-text:  #FFFFFF;
-  --badge:           #15803D;
+  --accent-text:     #15803D;
+  --accent-contrast: var(--ink);
+  --accent-gradient: linear-gradient(135deg, #4ADE80 0%, #16A34A 100%);
+  --bubble-me-bg:    var(--accent-subtle);
+  --bubble-me-text:  var(--text-primary);
+  --bubble-me-border: var(--accent-soft);
+  --badge:           #16A34A;
 }
 :root[data-theme="dark"][data-accent="green"] {
   --accent:          #4ADE80;
@@ -439,23 +445,25 @@
   --accent-text:     #86EFAC;   /* on --accent-soft: 10.20:1 · on surface: 10.80:1 */
   --accent-contrast: #171716;   /* ink 10.30:1; white would be only 1.74:1 */
   --accent-gradient: linear-gradient(135deg, #86EFAC 0%, #22C55E 100%);
-  --bubble-me-bg:    #15803D;   /* white on it: 5.02:1 */
-  --bubble-me-text:  #FFFFFF;
+  --bubble-me-bg:    var(--accent-subtle);
+  --bubble-me-text:  var(--text-primary);
+  --bubble-me-border: var(--accent-soft);
   --badge:           #4ADE80;
 }
 
 /* ── Rose ─────────────────────────────────────────────────────────────────── */
 :root[data-accent="rose"], :root[data-theme="light"][data-accent="rose"] {
-  --accent:          #BE123C;   /* white on it: 6.29:1 */
-  --accent-hover:    #9F1239;
+  --accent:          #F43F5E;   /* ink on it: 4.89:1 (white only 3.67) */
+  --accent-hover:    #E11D48;
   --accent-soft:     #FBDDE4;
   --accent-subtle:   #FDF0F3;
-  --accent-text:     #BE123C;   /* on --accent-subtle: 5.67:1 · on white: 6.29:1 */
-  --accent-contrast: #FFFFFF;   /* 6.29:1, vs ink 2.85:1 */
-  --accent-gradient: linear-gradient(135deg, #F43F5E 0%, #BE123C 100%);
-  --bubble-me-bg:    #9F1239;   /* white on it: 8.02:1 */
-  --bubble-me-text:  #FFFFFF;
-  --badge:           #BE123C;
+  --accent-text:     #BE123C;
+  --accent-contrast: var(--ink);
+  --accent-gradient: linear-gradient(135deg, #FB7185 0%, #F43F5E 100%);
+  --bubble-me-bg:    var(--accent-subtle);
+  --bubble-me-text:  var(--text-primary);
+  --bubble-me-border: var(--accent-soft);
+  --badge:           #F43F5E;
 }
 :root[data-theme="dark"][data-accent="rose"] {
   --accent:          #FB7185;
@@ -465,17 +473,78 @@
   --accent-text:     #FDA4AF;   /* on --accent-soft: 8.50:1 · on surface: 8.02:1 */
   --accent-contrast: #171716;   /* ink 6.67:1; white would be only 2.69:1 */
   --accent-gradient: linear-gradient(135deg, #FDA4AF 0%, #F43F5E 100%);
-  --bubble-me-bg:    #BE123C;   /* white on it: 6.29:1 */
-  --bubble-me-text:  #FFFFFF;
+  --bubble-me-bg:    var(--accent-subtle);
+  --bubble-me-text:  var(--text-primary);
+  --bubble-me-border: var(--accent-soft);
   --badge:           #FB7185;
+}
+
+/* ── Teal ─────────────────────────────────────────────────────────────────── */
+/* From DASHBOARD's palette, so the two apps offer the same hue. */
+:root[data-accent="teal"], :root[data-theme="light"][data-accent="teal"] {
+  --accent:          #0D9488;   /* ink on it: 4.79:1 (white only 3.74) */
+  --accent-hover:    #0F766E;
+  --accent-soft:     #CCEAE6;
+  --accent-subtle:   #E9F7F5;
+  --accent-text:     #0F766E;   /* on --accent-subtle: 4.92:1 · on white: 5.47:1 */
+  --accent-contrast: var(--ink);
+  --accent-gradient: linear-gradient(135deg, #2DD4BF 0%, #0D9488 100%);
+  --bubble-me-bg:    var(--accent-subtle);
+  --bubble-me-text:  var(--text-primary);
+  --bubble-me-border: var(--accent-soft);
+  --badge:           #0D9488;
+}
+:root[data-theme="dark"][data-accent="teal"] {
+  --accent:          #2DD4BF;
+  --accent-hover:    #5EEAD4;
+  --accent-soft:     #10312E;
+  --accent-subtle:   #10312E;
+  --accent-text:     #5EEAD4;
+  --accent-contrast: #171716;   /* ink 9.95:1; white would be only 1.78:1 */
+  --accent-gradient: linear-gradient(135deg, #5EEAD4 0%, #2DD4BF 100%);
+  --bubble-me-bg:    var(--accent-subtle);
+  --bubble-me-text:  var(--text-primary);
+  --bubble-me-border: var(--accent-soft);
+  --badge:           #2DD4BF;
+}
+
+/* ── Slate ────────────────────────────────────────────────────────────────── */
+/* DASHBOARD's quietest option: chrome recedes and only data carries colour. */
+:root[data-accent="slate"], :root[data-theme="light"][data-accent="slate"] {
+  --accent:          #64748B;   /* white on it: 4.76:1 (ink only 3.77) */
+  --accent-hover:    #475569;
+  --accent-soft:     #DDE3EA;
+  --accent-subtle:   #F1F5F9;
+  --accent-text:     #475569;   /* on --accent-subtle: 7.06:1 · on white: 7.58:1 */
+  --accent-contrast: #FFFFFF;
+  --accent-gradient: linear-gradient(135deg, #94A3B8 0%, #64748B 100%);
+  --bubble-me-bg:    var(--accent-subtle);
+  --bubble-me-text:  var(--text-primary);
+  --bubble-me-border: var(--accent-soft);
+  --badge:           #64748B;
+}
+:root[data-theme="dark"][data-accent="slate"] {
+  --accent:          #94A3B8;
+  --accent-hover:    #CBD5E1;
+  --accent-soft:     #1E293B;
+  --accent-subtle:   #1E293B;
+  --accent-text:     #CBD5E1;
+  --accent-contrast: #171716;   /* ink 8.32:1; white would be only 2.13:1 */
+  --accent-gradient: linear-gradient(135deg, #CBD5E1 0%, #94A3B8 100%);
+  --bubble-me-bg:    var(--accent-subtle);
+  --bubble-me-text:  var(--text-primary);
+  --bubble-me-border: var(--accent-soft);
+  --badge:           #94A3B8;
 }
 
 /* The rail is always dark (see section 4), so an accent there needs the dark-mode
    value whatever the page theme is — otherwise the active tab goes invisible. */
-:root[data-accent="blue"] .rail, :root[data-accent="blue"] .surface-inverse   { --accent: #3B82F6; --accent-text: #60A5FA; --accent-soft: #16243C; --accent-subtle: #16243C; --accent-contrast: #171716; }
-:root[data-accent="violet"] .rail, :root[data-accent="violet"] .surface-inverse { --accent: #A78BFA; --accent-text: #C4B5FD; --accent-soft: #241741; --accent-subtle: #241741; --accent-contrast: #171716; }
-:root[data-accent="green"] .rail, :root[data-accent="green"] .surface-inverse  { --accent: #4ADE80; --accent-text: #86EFAC; --accent-soft: #12301D; --accent-subtle: #12301D; --accent-contrast: #171716; }
-:root[data-accent="rose"] .rail, :root[data-accent="rose"] .surface-inverse   { --accent: #FB7185; --accent-text: #FDA4AF; --accent-soft: #3B1420; --accent-subtle: #3B1420; --accent-contrast: #171716; }
+:root[data-accent="blue"] .rail, :root[data-accent="blue"] .surface-inverse   { --accent: #3B82F6; --accent-text: #60A5FA; --accent-soft: #16243C; --accent-subtle: #16243C; --accent-contrast: #171716; --accent-gradient: linear-gradient(135deg, #60A5FA 0%, #3B82F6 100%); }
+:root[data-accent="violet"] .rail, :root[data-accent="violet"] .surface-inverse { --accent: #A78BFA; --accent-text: #C4B5FD; --accent-soft: #241741; --accent-subtle: #241741; --accent-contrast: #171716; --accent-gradient: linear-gradient(135deg, #C4B5FD 0%, #A78BFA 100%); }
+:root[data-accent="green"] .rail, :root[data-accent="green"] .surface-inverse  { --accent: #4ADE80; --accent-text: #86EFAC; --accent-soft: #12301D; --accent-subtle: #12301D; --accent-contrast: #171716; --accent-gradient: linear-gradient(135deg, #86EFAC 0%, #4ADE80 100%); }
+:root[data-accent="rose"] .rail, :root[data-accent="rose"] .surface-inverse   { --accent: #FB7185; --accent-text: #FDA4AF; --accent-soft: #3B1420; --accent-subtle: #3B1420; --accent-contrast: #171716; --accent-gradient: linear-gradient(135deg, #FDA4AF 0%, #FB7185 100%); }
+:root[data-accent="teal"] .rail, :root[data-accent="teal"] .surface-inverse   { --accent: #2DD4BF; --accent-text: #5EEAD4; --accent-soft: #10312E; --accent-subtle: #10312E; --accent-contrast: #171716; --accent-gradient: linear-gradient(135deg, #5EEAD4 0%, #2DD4BF 100%); }
+:root[data-accent="slate"] .rail, :root[data-accent="slate"] .surface-inverse  { --accent: #94A3B8; --accent-text: #CBD5E1; --accent-soft: #1E293B; --accent-subtle: #1E293B; --accent-contrast: #171716; --accent-gradient: linear-gradient(135deg, #CBD5E1 0%, #94A3B8 100%); }
 
 /* Touch: 16px body so iOS Safari does not zoom when a field takes focus. */
 @media (pointer: coarse) {

@@ -24,7 +24,7 @@ describe('DirectoryService', () => {
   const DIR = `${API}/directory`;
 
   const user = (id: string, name = `User ${id}`): DirectoryUser => ({
-    id, name, email: `${id}@x.com`, avatarClass: 'bg-sky-600', isGlobalAdmin: false, isDeleted: false,
+    id, name, email: `${id}@x.com`, avatarClass: 'bg-sky-600', avatarUrl: null, isGlobalAdmin: false, isDeleted: false,
   });
 
   beforeEach(() => {

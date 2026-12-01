@@ -76,8 +76,9 @@
                 [attr.aria-selected]="i === mentionIndex()"
                 (mousedown)="$event.preventDefault(); pickMention(u)"
                 (mouseenter)="mentionIndex.set(i)">
-              <span class="mention-avatar">
-                {{ u.name.charAt(0).toUpperCase() }}
+              <span class="mention-avatar-wrap">
+                <app-user-avatar class="mention-avatar" [name]="u.name"
+                                 [avatarUrl]="u.avatarUrl" [avatarClass]="u.avatarClass" />
                 <span class="mention-dot" [class]="'presence-dot ' + presenceDot(u.id)"></span>
               </span>
               <span class="mention-main">

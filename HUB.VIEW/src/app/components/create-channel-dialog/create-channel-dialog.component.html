@@ -185,9 +185,8 @@
                       [class.is-picked]="isSelected(u.id)"
                       [attr.aria-pressed]="isSelected(u.id)"
                       (click)="isSelected(u.id) ? unpick(u.id) : pick(u)">
-                <span class="avatar person-avatar" [class]="'avatar person-avatar ' + u.avatarClass">
-                  {{ u.name.charAt(0).toUpperCase() }}
-                </span>
+                <app-user-avatar class="avatar person-avatar" [name]="u.name"
+                                 [avatarUrl]="u.avatarUrl" [avatarClass]="u.avatarClass" />
                 <span class="person-info">
                   <span class="person-name">{{ u.name }}</span>
                   <span class="person-email">{{ u.email }}</span>

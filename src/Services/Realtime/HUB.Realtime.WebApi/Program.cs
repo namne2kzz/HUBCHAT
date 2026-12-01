@@ -1,4 +1,5 @@
 using MassTransit;
+using HUB.Realtime.WebApi.Calls;
 using HUB.Realtime.WebApi.Channels;
 using HUB.Realtime.WebApi.Consumers;
 using HUB.Realtime.WebApi.Hubs;
@@ -75,6 +76,15 @@ builder.Services.AddHubMessaging(builder.Configuration, bus =>
     bus.AddConsumer<ChannelMadePrivateConsumer>();
 });
 
+// ── Call media (SFU) ─────────────────────────────────────────────────────────
+// Validated on start rather than on first call: a missing secret would otherwise surface as a
+// failed join for a user who has already rung someone.
+builder.Services.AddOptions<LiveKitOptions>()
+    .Bind(builder.Configuration.GetSection(LiveKitOptions.SectionName))
+    .ValidateDataAnnotations()
+    .ValidateOnStart();
+builder.Services.AddSingleton<ICallTokenService, LiveKitTokenService>();
+
 // Reuses the presence multiplexer: a failing ping means presence and the backplane are both down.
 builder.Services.AddHealthChecks()
     .AddRedis(sp => sp.GetRequiredService<IConnectionMultiplexer>(), name: "redis", tags: ["ready"]);
@@ -85,5 +95,6 @@ app.MapHubHealthChecks();
 app.UseHubAuth();
 app.MapHub<ChatHub>("/hubs/chat");
 app.MapPresenceEndpoints();
+app.MapCallEndpoints();
 
 app.Run();

@@ -13,6 +13,7 @@ import { PresenceService } from '../../services/presence.service';
 import {
   collectMentionIds, filterMentionCandidates, findMentionQuery, MentionQuery, PickedMention,
 } from '../../utils/mention.util';
+import { UserAvatarComponent } from '../user-avatar/user-avatar.component';
 
 /** Payload emitted when a message is sent. */
 export interface ComposerSubmit {
@@ -39,7 +40,7 @@ export interface ComposerSubmit {
 @Component({
   selector: 'app-message-input',
   standalone: true,
-  imports: [],
+  imports: [UserAvatarComponent],
   templateUrl: './message-input.component.html',
   styleUrl: './message-input.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

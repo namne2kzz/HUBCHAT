@@ -43,7 +43,7 @@ describe('MessageListComponent', () => {
   } as MessageDto);
 
   const user = (id: string, name: string): DirectoryUser => ({
-    id, name, email: `${id}@x.com`, avatarClass: 'bg-sky-600', isGlobalAdmin: false, isDeleted: false,
+    id, name, email: `${id}@x.com`, avatarClass: 'bg-sky-600', avatarUrl: null, isGlobalAdmin: false, isDeleted: false,
   });
 
   /** Renders the component with a message list and returns the computed rows. */

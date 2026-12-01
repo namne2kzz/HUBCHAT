@@ -11,6 +11,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AuthService } from '../services/auth.service';
 import { ChannelService } from '../services/channel.service';
 import { DirectoryService } from '../services/directory.service';
+import { UserAvatarComponent } from '../components/user-avatar/user-avatar.component';
 import { CalendarService } from '../services/calendar.service';
 import { CalendarSidePanelComponent } from '../components/calendar-side-panel/calendar-side-panel.component';
 import { NotificationService } from '../services/notification.service';
@@ -38,6 +39,10 @@ import { GroupDmDialogComponent } from '../components/group-dm-dialog/group-dm-d
 import { ToastHostComponent } from '../components/toast-host/toast-host.component';
 import { ImageViewerComponent } from '../components/image-viewer/image-viewer.component';
 import { ConnectionBannerComponent } from '../components/connection-banner/connection-banner.component';
+import { IncomingCallDialogComponent } from '../components/incoming-call-dialog/incoming-call-dialog.component';
+import { RingtoneService } from '../core/services/ringtone.service';
+import { CallService } from '../services/call.service';
+import { CallPreviewChoice } from '../models/call.model';
 
 export type SideTab = 'channels' | 'notifications' | 'calendar';
 
@@ -45,7 +50,7 @@ export type SideTab = 'channels' | 'notifications' | 'calendar';
   selector: 'app-shell-layout',
   standalone: true,
   imports: [DatePipe, RouterOutlet, CreateChannelDialogComponent, ConfirmDialogComponent, SettingsDialogComponent, AvatarMenuComponent, GroupDmDialogComponent, ToastHostComponent,
-    ImageViewerComponent, ConnectionBannerComponent, CalendarSidePanelComponent, NgClass],
+    ImageViewerComponent, ConnectionBannerComponent, CalendarSidePanelComponent, NgClass, IncomingCallDialogComponent, UserAvatarComponent],
   templateUrl: './shell-layout.component.html',
   styleUrl: './shell-layout.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -382,6 +387,27 @@ export class ShellLayoutComponent implements OnInit {
     return (uid ? this.workspaceMembers().find(m => m.id === uid)?.name : null) ?? ch.name;
   }
 
+  /**
+   * Avatar colour for a DM's other participant, so a ringing call looks like the person it is
+   * from rather than a grey placeholder.
+   * @param ch DM channel.
+   * @returns The palette class, or a neutral one until the member list resolves.
+   */
+  protected dmAvatarClass(ch: ChannelDto): string {
+    const uid = ch.otherUserId;
+    return (uid ? this.workspaceMembers().find(m => m.id === uid)?.avatarClass : null) ?? 'bg-slate-600';
+  }
+
+  /**
+   * Uploaded picture for a DM's other participant.
+   * @param ch DM channel.
+   * @returns The picture URL, or null to fall back to the colour and initial.
+   */
+  protected dmAvatarUrl(ch: ChannelDto): string | null {
+    const uid = ch.otherUserId;
+    return (uid ? this.workspaceMembers().find(m => m.id === uid)?.avatarUrl : null) ?? null;
+  }
+
   /** @returns true when the given repo group is collapsed. @param repoId Repository id. */
   protected isRepoCollapsed(repoId: string): boolean {
     return this.collapsedRepos()[repoId] ?? false;
@@ -422,6 +448,7 @@ export class ShellLayoutComponent implements OnInit {
     this.tz.load();
     this.resolveWorkspace();
     this.subscribeRealtimeEvents();
+    this.subscribeCalls();
 
     // Deep link or reload on a non-channel route: the rail must show that tab, not the
     // 'channels' default. Driven off the URL's last segment, which is also the tab name.
@@ -891,6 +918,14 @@ export class ShellLayoutComponent implements OnInit {
           lists.flat().forEach(u => byId.set(u.id, u));
           const members = [...byId.values()];
           this.workspaceMembers.set(members);
+
+          // The JWT carries no avatar, so the rail would otherwise show the theme accent rather
+          // than the colour (or picture) this user chose in DASHBOARD. Their own row is already
+          // in this list — no extra request.
+          const me = this.auth.currentUser()?.id;
+          const mine = me ? byId.get(me) : undefined;
+          if (mine) this.auth.applyDirectoryProfile(mine.avatarUrl, mine.avatarClass);
+
           if (members.length) this.presence.fetchStatuses(members.map(u => u.id)).subscribe();
         },
         error: () => { /* non-critical */ },
@@ -905,6 +940,81 @@ export class ShellLayoutComponent implements OnInit {
       .subscribe({
         next: () => this.loadingNotifs.set(false),
         error: () => this.loadingNotifs.set(false),
+      });
+  }
+
+  // ── Incoming calls ────────────────────────────────────────────────────────
+  private readonly ringtone = inject(RingtoneService);
+  private readonly calls    = inject(CallService);
+
+  /** Channel of a call being offered, or null. Shown app-wide, not per channel page. */
+  protected readonly incomingCallChannelId = signal<string | null>(null);
+
+  /** The ringing conversation, for the dialog's name and avatar. */
+  protected readonly incomingCallChannel = computed(() =>
+    this.channels().find(c => c.id === this.incomingCallChannelId()) ?? null);
+
+  /**
+   * Answers the call with whatever devices were last chosen.
+   *
+   * No pre-join screen on this side: the caller is already waiting, the devices are the ones
+   * this user settled on last time, and anything wrong with them is fixable from the call
+   * window itself.
+   */
+  protected acceptCall(): void {
+    const id = this.incomingCallChannelId();
+    const ch = this.incomingCallChannel();
+    const title = ch ? this.channelLabel(ch) : 'Call';
+    this.dismissIncomingCall();
+    if (!id) return;
+
+    const prefs = this.storage.get<{ microphoneId?: string; speakerId?: string; micMuted?: boolean }>(
+      'hub_call_devices') ?? {};
+    const choice: CallPreviewChoice = {
+      microphoneId: prefs.microphoneId ?? '',
+      speakerId:    prefs.speakerId ?? '',
+      cameraId:     '',
+      micMuted:     prefs.micMuted ?? false,
+      cameraOff:    true,
+    };
+    void this.calls.join(id, title, 'direct', choice);
+  }
+
+  /** Declines, so the caller stops waiting rather than timing out. */
+  protected declineCall(): void {
+    const id = this.incomingCallChannelId();
+    this.dismissIncomingCall();
+    if (id) void this.realtime.declineCall(id);
+  }
+
+  /** Clears the prompt and silences the ringtone. */
+  private dismissIncomingCall(): void {
+    this.incomingCallChannelId.set(null);
+    this.ringtone.stop();
+  }
+
+  /**
+   * Keeps the app-wide call prompt in step.
+   *
+   * This lives in the shell rather than the channel page on purpose: a call has to reach the
+   * person whatever they are looking at, and the page handler only existed while its own
+   * conversation was open.
+   */
+  private subscribeCalls(): void {
+    this.realtime.callStarted$
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(e => {
+        // Our own ring echoes back on other tabs; already in a call means this one can wait.
+        if (e.byUserId === this.auth.currentUser()?.id) return;
+        if (this.calls.inCall() || this.incomingCallChannelId()) return;
+        this.incomingCallChannelId.set(e.channelId);
+        this.ringtone.start();
+      });
+
+    this.realtime.callEnded$
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(e => {
+        if (this.incomingCallChannelId() === e.channelId) this.dismissIncomingCall();
       });
   }
 

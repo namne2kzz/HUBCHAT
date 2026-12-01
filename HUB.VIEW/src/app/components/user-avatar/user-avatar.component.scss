@@ -1,0 +1,17 @@
+/* The host keeps whatever size and radius the caller already gave it; this only fills it. */
+:host { display: block; overflow: hidden; }
+
+.ua-img,
+.ua-initial {
+  width: 100%; height: 100%;
+  border-radius: inherit;
+}
+
+.ua-img { display: block; object-fit: cover; }
+
+.ua-initial {
+  display: flex; align-items: center; justify-content: center;
+  /* Inherited, so a 20px mention avatar and a 168px call tile each keep their own scale. */
+  font: inherit;
+  line-height: 1;
+}

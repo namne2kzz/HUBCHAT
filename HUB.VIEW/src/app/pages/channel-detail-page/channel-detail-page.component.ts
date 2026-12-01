@@ -23,18 +23,76 @@ import { TypingIndicatorComponent } from '../../components/typing-indicator/typi
 import { ThreadPanelComponent } from '../../components/thread-panel/thread-panel.component';
 import { ChannelInfoPanelComponent } from '../../components/channel-info-panel/channel-info-panel.component';
 import { WelcomePanelComponent } from '../../components/welcome-panel/welcome-panel.component';
+import { CallPreviewDialogComponent } from '../../components/call-preview-dialog/call-preview-dialog.component';
+import { CallWindowComponent } from '../../components/call-window/call-window.component';
+import { CallService } from '../../services/call.service';
+import { ToastService } from '../../core/services/toast.service';
+import { CallPreviewChoice } from '../../models/call.model';
 
 import { DatePipe, DOCUMENT } from '@angular/common';
+import { UserAvatarComponent } from '../../components/user-avatar/user-avatar.component';
 
 @Component({
   selector: 'app-channel-detail-page',
   standalone: true,
-  imports: [MessageListComponent, MessageInputComponent, TypingIndicatorComponent, ChannelInfoPanelComponent, ThreadPanelComponent, WelcomePanelComponent, DatePipe],
+  imports: [MessageListComponent, MessageInputComponent, TypingIndicatorComponent, ChannelInfoPanelComponent, ThreadPanelComponent, WelcomePanelComponent, CallPreviewDialogComponent, CallWindowComponent, DatePipe, UserAvatarComponent],
   templateUrl: './channel-detail-page.component.html',
   styleUrl: './channel-detail-page.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ChannelDetailPageComponent implements OnInit, OnDestroy {
+  // ── Calls ───────────────────────────────────────────────────────────────
+  private readonly calls = inject(CallService);
+  private readonly toasts = inject(ToastService);
+
+  /** True while the pre-join dialog is open. */
+  protected readonly callPreviewOpen = signal(false);
+  /** Channel id of a call someone else started that this user has not answered. */
+  protected readonly ringingChannelId = signal<string | null>(null);
+
+  /** True when a call is running, so the topbar button reads as active. */
+  protected readonly inCall = this.calls.inCall;
+
+  /** True when the open channel is the one being rung. */
+  protected readonly isRinging = computed(() => this.ringingChannelId() === this.channelId);
+
+  /**
+   * Opens the pre-join dialog, or returns to the call already running.
+   *
+   * One call at a time: LiveKit holds one room per connection, so joining a second would drop
+   * the first without saying so. Pressing Call during a call means "show me the call" when it is
+   * this conversation's, and is refused when it is another's.
+   */
+  protected startCall(): void {
+    if (this.calls.inCall()) {
+      if (this.calls.room()?.channelId === this.channelId) {
+        this.calls.minimised.set(false);
+      } else {
+        this.toasts.show(`You are already in a call with ${this.calls.room()?.title ?? 'someone'}.`);
+      }
+      return;
+    }
+    this.ringingChannelId.set(null);
+    this.callPreviewOpen.set(true);
+  }
+
+  /**
+   * Joins the call with the devices chosen on the pre-join screen.
+   * @param choice Devices and mute state.
+   */
+  protected onJoinCall(choice: CallPreviewChoice): void {
+    this.callPreviewOpen.set(false);
+    const kind = this.isDirectMessage() ? 'direct' : 'channel';
+    void this.calls.join(this.channelId, this.channelTitle(), kind, choice);
+  }
+
+  /** Declines a ringing call so the caller stops waiting. */
+  protected declineCall(): void {
+    const id = this.ringingChannelId();
+    this.ringingChannelId.set(null);
+    if (id) void this.realtime.declineCall(id);
+  }
+
   /** Exposes the channel-type enum to the template (for the header icon). */
   protected readonly ChannelType = ChannelType;
   // protected: the welcome panel's CTAs call its dialog requests straight from the template.
@@ -338,6 +396,7 @@ export class ChannelDetailPageComponent implements OnInit, OnDestroy {
   ngOnInit(): void {
     // Subscribe to realtime ONCE — all filters read this.channelId at event time.
     this.subscribeRealtime();
+    this.subscribeCalls();
     this.subscribeReadTracking();
     this.subscribeNetwork();
     // Bring back anything a previous session left unsent; deliberately unawaited so a slow or
@@ -1088,6 +1147,28 @@ export class ChannelDetailPageComponent implements OnInit, OnDestroy {
       })),
       error: () => { /* show short id */ },
     });
+  }
+
+  /**
+   * Keeps the topbar call button in step with the channel's calls.
+   *
+   * The prompt itself is the shell's: it has to appear whatever the user is looking at. All
+   * this does is light the button for someone already in the right conversation.
+   */
+  private subscribeCalls(): void {
+    this.realtime.callStarted$
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(e => {
+        if (e.byUserId === this.currentUserId()) return;
+        if (this.calls.inCall()) return;
+        this.ringingChannelId.set(e.channelId);
+      });
+
+    this.realtime.callEnded$
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(e => {
+        if (this.ringingChannelId() === e.channelId) this.ringingChannelId.set(null);
+      });
   }
 
   private subscribeRealtime(): void {

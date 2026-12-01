@@ -7,6 +7,7 @@ import { MessageDeletedEvent, MessageEditedEvent, MessageReceivedEvent, Reaction
 import { ChannelAccessGrantedEvent, ChannelAccessRevokedEvent, ChannelReadEvent, ReadReceiptEvent } from '../models/channel.model';
 import { NotificationReceivedEvent } from '../models/notification.model';
 import { CustomStatusChangedEvent, PresenceChangedEvent } from '../models/presence.model';
+import { CallSignalEvent } from '../models/call.model';
 
 export type HubConnectionState = 'disconnected' | 'connecting' | 'connected' | 'reconnecting';
 
@@ -42,6 +43,13 @@ export class RealtimeService implements OnDestroy {
   readonly readReceipt$ = new Subject<ReadReceiptEvent>();
   /** A message was pinned/unpinned in a channel. */
   readonly messagePinChanged$ = new Subject<{ messageId: string; channelId: string; isPinned: boolean }>();
+  /** Someone opened a call in a channel this user is in — the ringing prompt. */
+  readonly callStarted$ = new Subject<CallSignalEvent>();
+  /** Someone left a channel call; clears a prompt that was never answered. */
+  readonly callEnded$ = new Subject<CallSignalEvent>();
+  /** A ringing call was declined, so the caller can stop waiting. */
+  readonly callDeclined$ = new Subject<CallSignalEvent>();
+
   /**
    * Emits after an automatic reconnect. Group memberships and anything pushed while disconnected are lost —
    * subscribers re-join what they need and fetch the gap (see channel-detail-page catch-up).
@@ -189,5 +197,35 @@ export class RealtimeService implements OnDestroy {
     this.connection.on('channelRead',          (e: ChannelReadEvent)          => this.channelRead$.next(e));
     this.connection.on('readReceipt',          (e: ReadReceiptEvent)          => this.readReceipt$.next(e));
     this.connection.on('messagePinChanged',    (e: { messageId: string; channelId: string; isPinned: boolean }) => this.messagePinChanged$.next(e));
+    this.connection.on('callStarted',          (e: CallSignalEvent)           => this.callStarted$.next(e));
+    this.connection.on('callEnded',            (e: CallSignalEvent)           => this.callEnded$.next(e));
+    this.connection.on('callDeclined',         (e: CallSignalEvent)           => this.callDeclined$.next(e));
+  }
+
+  /**
+   * Tells the channel a call is open, so its members can join.
+   * @param channelId Channel whose call room is open.
+   */
+  async ringChannel(channelId: string): Promise<void> {
+    if (this.connection?.state !== signalR.HubConnectionState.Connected) return;
+    await this.connection.invoke('RingChannel', channelId).catch(() => { /* the call still works */ });
+  }
+
+  /**
+   * Tells the channel this user left the call.
+   * @param channelId Channel whose call was left.
+   */
+  async endCall(channelId: string): Promise<void> {
+    if (this.connection?.state !== signalR.HubConnectionState.Connected) return;
+    await this.connection.invoke('EndCall', channelId).catch(() => { /* silent */ });
+  }
+
+  /**
+   * Declines a ringing call so the caller stops waiting.
+   * @param channelId Channel whose call is being declined.
+   */
+  async declineCall(channelId: string): Promise<void> {
+    if (this.connection?.state !== signalR.HubConnectionState.Connected) return;
+    await this.connection.invoke('DeclineCall', channelId).catch(() => { /* silent */ });
   }
 }

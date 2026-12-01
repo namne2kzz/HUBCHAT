@@ -243,12 +243,14 @@
 /* ── @mention suggestion rows (spec page 16, note 1) ──────────────────────────
    Avatar + presence dot + name/email, with an Admin tag where it applies: who is
    around matters before you ping them. */
+/* The dot is positioned against this, so the wrapper owns the position, not the face. */
+.mention-avatar-wrap { position: relative; flex-shrink: 0; display: inline-flex; }
+
 .mention-avatar {
-  position: relative; flex-shrink: 0;
   display: inline-flex; align-items: center; justify-content: center;
   width: 24px; height: 24px; border-radius: 999px;
   font-size: 10px; font-weight: 700;
-  color: var(--avatar-fg); background: var(--avatar-bg);
+  color: var(--avatar-fg);
 }
 .mention-dot {
   position: absolute; right: -2px; bottom: -2px;

@@ -56,6 +56,20 @@ export class AuthService {
     this.navigation.goTo(`${this.config.dashboardUrl}/login?logout=1&returnUrl=${back}`);
   }
 
+  /**
+   * Fills in the parts of the profile the JWT does not carry — the avatar picture and the colour
+   * the user chose in DASHBOARD. Called once the directory can be reached.
+   * @param avatarUrl Uploaded picture, or null.
+   * @param avatarClass Colour class from DASHBOARD.
+   */
+  applyDirectoryProfile(avatarUrl: string | null, avatarClass: string): void {
+    const current = this.currentUser();
+    if (!current) return;
+    const next: UserProfile = { ...current, avatarUrl, avatarClass };
+    this.storage.set(StorageKeys.userProfile, next);
+    this.currentUser.set(next);
+  }
+
   /** Clears local session state without redirecting. */
   clearSession(): void {
     this.storage.remove(StorageKeys.accessToken);
@@ -79,6 +93,8 @@ export class AuthService {
   private decodeProfile(token: string): UserProfile | null {
     try {
       const payload: TokenPayload = JSON.parse(atob(token.split('.')[1]));
+      // The token carries no avatar. This is the placeholder until applyDirectoryProfile()
+      // replaces it with what the user actually chose in DASHBOARD.
       return { id: payload.sub, email: payload.email, fullName: payload.name, avatarUrl: null, avatarClass: 'avatar-accent' };
     } catch { return null; }
   }

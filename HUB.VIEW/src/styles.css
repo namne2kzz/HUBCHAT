@@ -245,7 +245,8 @@ body {
   width: 32px; height: 32px; border-radius: 999px;
   display: flex; align-items: center; justify-content: center;
   font-weight: 700; font-size: 13px; color: var(--avatar-fg);
-  background: var(--avatar-bg);
+  /* No background here: app-user-avatar paints either the picture or the user's own colour
+     class, and a fill underneath would show through a transparent PNG. */
   transition: filter var(--dur-fast) var(--ease-out);
 }
 .rail-user-wrap:hover .rail-avatar { filter: brightness(1.12); }
@@ -1059,16 +1060,19 @@ body {
   color: var(--accent-contrast);
   background: var(--accent);
 }
+/* The mention chip sits on a tint of the same hue, so it needs a surface of its own to
+   stay a chip rather than a patch of slightly different background. */
+.bubble-me .md-mention { background: var(--bg-surface); }
+
 /* A message from someone else that mentions you: tinted bubble + accent edge. */
 .bubble-them.bubble-mentions-me {
   box-shadow: inset 3px 0 0 var(--accent);
   background: var(--accent-soft);
 }
 
-/* Own (accent) bubbles: lighter code/inline backgrounds for contrast. */
-.bubble-me .md-code { background: rgba(0, 0, 0, 0.18); }
-.bubble-me .md-inline { background: rgba(255, 255, 255, 0.18); }
-.bubble-me .md-mention { color: inherit; background: rgba(255, 255, 255, 0.22); }
+/* Own bubbles need no overrides any more: the bubble is a pale tint rather than a solid
+   accent block, so code, inline spans and mentions read the same there as anywhere else.
+   The white-on-accent versions these replaced were invisible on the new background. */
 
 /* ── Theme utilities ────────────────────────────────────────────────────────
    Small token-driven helpers so templates never need a hardcoded colour class

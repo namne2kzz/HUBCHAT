@@ -59,7 +59,8 @@
                 aria-haspopup="menu"
                 [attr.aria-expanded]="avatarMenuOpen()"
                 [title]="user.fullName">
-          <span class="rail-avatar">{{ user.fullName.charAt(0).toUpperCase() }}</span>
+          <app-user-avatar class="rail-avatar" [name]="user.fullName"
+                           [avatarUrl]="user.avatarUrl" [avatarClass]="user.avatarClass" />
           <span class="presence-dot presence-dot-sm" [ngClass]="ownStatusDot()"></span>
           <span class="rail-label">You</span>
         </button>
@@ -129,7 +130,8 @@
                         [title]="channelLabel(ch)">
                   <span class="ch-hash">
                     @if (ch.type === ChannelType.Dm || ch.type === ChannelType.GroupDm) {
-                      <span class="dm-avatar dm-avatar-xs">{{ channelLabel(ch).charAt(0).toUpperCase() }}</span>
+                      <app-user-avatar class="dm-avatar dm-avatar-xs" [name]="channelLabel(ch)"
+                                       [avatarUrl]="dmAvatarUrl(ch)" [avatarClass]="dmAvatarClass(ch)" />
                     } @else { # }
                   </span>
                   <span class="nav-item-text">{{ channelLabel(ch) }}</span>
@@ -252,7 +254,8 @@
                         </svg>
                       </div>
                     } @else {
-                      <div class="dm-avatar">{{ dmName(ch).charAt(0).toUpperCase() }}</div>
+                      <app-user-avatar class="dm-avatar" [name]="dmName(ch)"
+                                       [avatarUrl]="dmAvatarUrl(ch)" [avatarClass]="dmAvatarClass(ch)" />
                       <span class="presence-dot presence-dot-sm" [ngClass]="presenceDot(dmUserId(ch))"></span>
                     }
                   </div>
@@ -291,7 +294,8 @@
                   [title]="member.name + ' · ' + member.email"
                   [disabled]="openingDmForId() === member.id">
                   <div class="dm-avatar-wrap">
-                    <div class="dm-avatar">{{ member.name.charAt(0).toUpperCase() }}</div>
+                    <app-user-avatar class="dm-avatar" [name]="member.name"
+                                     [avatarUrl]="member.avatarUrl" [avatarClass]="member.avatarClass" />
                     <span class="presence-dot presence-dot-sm" [ngClass]="presenceDot(member.id)"></span>
                   </div>
                   <span class="nav-item-text">{{ member.name }}</span>
@@ -428,6 +432,8 @@
   <app-avatar-menu
     [userName]="me.fullName"
     [userEmail]="me.email"
+    [avatarUrl]="me.avatarUrl"
+    [avatarClass]="me.avatarClass"
     [anchorBottom]="avatarAnchorBottom()"
     [customStatusText]="myCustomStatus()?.text ?? null"
     [customStatusEmoji]="myCustomStatus()?.emoji ?? ''"
@@ -459,3 +465,13 @@
 
 <!-- Full-screen image viewer (spec page 18); covers the shell, so it is mounted at this level. -->
 <app-image-viewer />
+
+<!-- A ringing call, wherever the user happens to be. Mounted here and not on the channel page
+     because the page only exists while its own conversation is open. -->
+@if (incomingCallChannel(); as ch) {
+  <app-incoming-call-dialog
+    [title]="channelLabel(ch)"
+    [avatarClass]="dmAvatarClass(ch)"
+    (accepted)="acceptCall()"
+    (declined)="declineCall()" />
+}

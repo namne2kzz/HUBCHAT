@@ -75,6 +75,25 @@ export class AppDropdownComponent {
   private openList(): void {
     const current = this.options().findIndex(o => o.value === this.value());
     this.activeIndex.set(current);
+
+    // Measure the trigger BEFORE the list exists, so the first painted frame is already the
+    // right width and place. Previously pos started at width:0/maxHeight:0 and was corrected a
+    // frame later, so the list appeared as a ~9px square — open, but far too small to read as
+    // open. The height still needs the list itself, so position() refines it below.
+    const btn = this.trigger()?.nativeElement;
+    if (btn) {
+      const r = btn.getBoundingClientRect();
+      if (r.width > 0) {
+        this.pos.set({
+          left: Math.round(r.left),
+          width: Math.round(r.width),
+          maxHeight: Math.max(120, Math.round(window.innerHeight - r.bottom - EDGE_GAP)),
+          top: Math.round(r.bottom + 4),
+          bottom: null,
+        });
+      }
+    }
+
     this.open.set(true);
     // After layout, not just after render: queueMicrotask ran before the browser had sized
     // the list, so it measured an unstyled box and the width came out wrong.
@@ -181,21 +200,13 @@ export class AppDropdownComponent {
     if (!this.host.nativeElement.contains(e.target as Node)) this.close(false);
   }
 
-  /**
-   * Scrolling moves the trigger but not a fixed list, so the list would drift away from it.
-   * Capture phase, because the scroll usually happens on an ancestor, not the document.
-   */
-  @HostListener('window:scroll', ['$event'])
-  @HostListener('window:resize')
-  protected onViewportChange(): void {
-    if (this.open()) this.close(false);
-  }
-
   constructor() {
-    const onScroll = () => { if (this.open()) this.close(false); };
-    document.addEventListener('scroll', onScroll, true);
+    // No close-on-scroll here. openList() already re-measures on scroll and resize, and the two
+    // behaviours contradicted each other: whichever listener ran first decided, and the closing
+    // one usually won. Inserting a fixed element can itself provoke a scroll event — in Edge it
+    // reliably did — so the list vanished in the same frame it appeared and read as a dropdown
+    // that refused to open.
     this.destroyRef.onDestroy(() => {
-      document.removeEventListener('scroll', onScroll, true);
       // A dropdown destroyed while open (its dialog closed, say) never runs close().
       this.teardown?.();
     });

@@ -19,7 +19,7 @@ describe('TypingIndicatorComponent', () => {
 
   /** Builds a directory profile; only id and name matter to this component. */
   const user = (id: string, name: string): DirectoryUser => ({
-    id, name, email: `${id}@x.com`, avatarClass: 'bg-sky-600', isGlobalAdmin: false, isDeleted: false,
+    id, name, email: `${id}@x.com`, avatarClass: 'bg-sky-600', avatarUrl: null, isGlobalAdmin: false, isDeleted: false,
   });
 
   beforeEach(async () => {

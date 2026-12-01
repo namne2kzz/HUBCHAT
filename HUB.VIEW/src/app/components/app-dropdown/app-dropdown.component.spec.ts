@@ -160,4 +160,31 @@ describe('AppDropdownComponent', () => {
 
     expect(inner().open()).toBeFalse();
   });
+
+  /**
+   * The component used to close on any scroll while also repositioning on it. Whichever listener
+   * ran first decided, and inserting a fixed element can itself provoke a scroll — so the list
+   * could vanish in the frame it appeared, which reads as a dropdown that will not open.
+   */
+  it('stays open when something on the page scrolls', () => {
+    inner().toggle(); fixture.detectChanges();
+    expect(inner().open()).toBeTrue();
+
+    window.dispatchEvent(new Event('scroll'));
+    document.dispatchEvent(new Event('scroll', { bubbles: true }));
+    fixture.detectChanges();
+
+    expect(inner().open()).toBeTrue();
+    expect(list()).not.toBeNull();
+  });
+
+  it('stays open when the window resizes', () => {
+    inner().toggle(); fixture.detectChanges();
+
+    window.dispatchEvent(new Event('resize'));
+    fixture.detectChanges();
+
+    // It re-measures instead: a list pinned to a stale rect is the thing to avoid, not an open list.
+    expect(inner().open()).toBeTrue();
+  });
 });

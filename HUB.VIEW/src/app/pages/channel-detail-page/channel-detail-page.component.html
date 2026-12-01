@@ -66,6 +66,20 @@
       </button>
 
       <div class="topbar-actions">
+        <!-- Call. Joining an open call and starting one are the same action: the room is derived
+             from the channel, so whoever arrives second lands in the room already running. -->
+        <button
+          class="icon-btn icon-btn-call"
+          [class.is-active]="inCall()"
+          [class.icon-btn-ring]="isRinging()"
+          (click)="startCall()"
+          [title]="isRinging() ? 'Join the call' : 'Start a call'"
+          [attr.aria-label]="isRinging() ? 'Join the call' : 'Start a call'">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M22 16.92v3a2 2 0 01-2.18 2 19.79 19.79 0 01-8.63-3.07 19.5 19.5 0 01-6-6A19.79 19.79 0 012.12 4.18 2 2 0 014.11 2h3a2 2 0 012 1.72c.13.96.36 1.9.7 2.81a2 2 0 01-.45 2.11L8.1 9.9a16 16 0 006 6l1.26-1.26a2 2 0 012.11-.45c.9.34 1.85.57 2.81.7A2 2 0 0122 16.92z"/>
+          </svg>
+        </button>
+
         <!-- Member count pill -->
         <!-- Who is here, shown as faces plus a count (spec page 3) — an icon and a number said
              how many but never who. Falls back to the count alone until members load. -->
@@ -74,7 +88,8 @@
           @if (headerAvatars().length) {
             <span class="member-faces" aria-hidden="true">
               @for (u of headerAvatars(); track u.id) {
-                <span class="member-face" [class]="'member-face ' + u.avatarClass">{{ u.name.charAt(0) }}</span>
+                <app-user-avatar class="member-face" [name]="u.name"
+                                 [avatarUrl]="u.avatarUrl" [avatarClass]="u.avatarClass" />
               }
             </span>
           }
@@ -315,6 +330,7 @@
   @if (infoOpen() && channel(); as ch) {
     <app-channel-info-panel
       [channel]="ch"
+      [displayName]="channelTitle()"
       [channelId]="channelId"
       [currentUserId]="currentUserId()"
       [initialTab]="infoTab()"
@@ -374,4 +390,17 @@
 
  }
 
+
+<!-- Pre-join. Devices are settled here, before anyone's phone rings. -->
+@if (callPreviewOpen()) {
+  <app-call-preview-dialog
+    [title]="channelTitle()"
+    [avatarText]="channelTitle().charAt(0)"
+    [joinLabel]="isRinging() ? 'Join' : 'Call'"
+    (closed)="callPreviewOpen.set(false)"
+    (join)="onJoinCall($event)" />
+}
+
+<!-- The call itself. Outside the channel column so it survives a channel switch. -->
+<app-call-window />
 </div>

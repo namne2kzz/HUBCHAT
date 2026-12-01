@@ -30,7 +30,10 @@
 /* A raised layer: --bg-surface plus a shadow, like every other floating surface in the app. */
 .dd-list {
   position: fixed;
-  z-index: 90;
+  /* Above every dialog and overlay in the app (the highest is 1300): the list is positioned
+     from the trigger's rect, so wherever the trigger ended up, the list has to clear it.
+     At 90 it opened behind the call screen and looked like a dropdown that would not open. */
+  z-index: 1400;
   margin: 0;
   padding: 4px;
   list-style: none;

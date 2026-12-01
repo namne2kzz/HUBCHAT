@@ -1,0 +1,184 @@
+.cp-overlay {
+  position: fixed; inset: 0; z-index: 1200;
+  background: rgba(0, 0, 0, 0.55);
+  display: flex; align-items: center; justify-content: center;
+  padding: 1rem;
+}
+
+.cp-dialog {
+  width: min(860px, 100%);
+  max-height: calc(100vh - 2rem);
+  display: flex; flex-direction: column;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.38);
+  overflow: hidden;
+}
+
+.cp-head {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0.7rem 0.9rem;
+  font-size: 0.95rem; font-weight: 700;
+  color: var(--text-primary);
+}
+
+.cp-close {
+  display: grid; place-items: center;
+  width: 28px; height: 28px;
+  border: 0; border-radius: 7px;
+  background: transparent; color: var(--text-secondary);
+  cursor: pointer;
+
+  &:hover { background: var(--bg-hover); color: var(--text-primary); }
+}
+
+.cp-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+  gap: 0.9rem;
+  padding: 0.9rem;
+  overflow-y: auto;
+  /* Without this a flex child refuses to shrink below its content, so a dialog dragged
+     shorter would push its own footer out of view instead of scrolling. */
+  min-height: 0;
+  flex: 1;
+}
+
+/* ── Stage ──────────────────────────────────────────────────────────────── */
+
+.cp-stage {
+  position: relative;
+  /* Grows with the dialog rather than staying a fixed band in the middle of a larger box. */
+  min-height: 280px;
+  height: 100%;
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 0.55rem;
+  /* Deliberately near-black rather than a surface token: this is a video stage, and it reads
+     the same in both themes once a camera feed fills it. */
+  background: #16181C;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+}
+
+.cp-avatar {
+  display: grid; place-items: center;
+  width: 88px; height: 88px;
+  border-radius: 50%;
+  font-size: 2.1rem; font-weight: 700; color: #fff;
+}
+
+.cp-stage-note {
+  margin: 0;
+  font-size: 0.8rem;
+  color: rgba(255, 255, 255, 0.62);
+}
+
+.cp-stage-bar {
+  position: absolute; bottom: 0.75rem;
+  display: flex; gap: 0.5rem;
+}
+
+.cp-round {
+  display: grid; place-items: center;
+  width: var(--touch); height: var(--touch);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+  cursor: pointer;
+
+  &:hover:not(:disabled) { background: rgba(255, 255, 255, 0.2); }
+  &:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  /* Off state is red because it is a warning, not a preference: nobody will hear you. */
+  &--off:not(:disabled) {
+    background: var(--danger);
+    border-color: transparent;
+  }
+}
+
+/* ── Device panel ───────────────────────────────────────────────────────── */
+
+.cp-side { display: flex; flex-direction: column; gap: 0.6rem; }
+
+.cp-field { display: flex; flex-direction: column; gap: 0.25rem; }
+.cp-field--disabled { opacity: 0.5; }
+
+.cp-label {
+  font-size: 0.72rem; font-weight: 600;
+  letter-spacing: 0.02em; text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+/* Camera's placeholder: a disabled dropdown with one dead option reads as a broken control. */
+.cp-soon {
+  margin: 0;
+  min-height: var(--touch);
+  display: flex; align-items: center;
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+}
+
+.cp-meter {
+  display: flex; gap: 3px;
+  height: 10px;
+  margin-top: 0.15rem;
+}
+
+.cp-seg {
+  flex: 1;
+  border-radius: 2px;
+  background: var(--border);
+  transition: background 90ms linear;
+
+  &--on { background: var(--success); }
+}
+
+.cp-meter-note { margin: 0; font-size: 0.74rem; color: var(--text-secondary); }
+
+.cp-error {
+  margin: 0;
+  padding: 0.5rem 0.6rem;
+  font-size: 0.78rem;
+  color: var(--danger-text);
+  background: var(--danger-soft);
+  border-radius: 8px;
+}
+
+/* ── Footer ─────────────────────────────────────────────────────────────── */
+
+.cp-foot {
+  display: flex; justify-content: flex-end; gap: 0.5rem;
+  padding: 0.7rem 0.9rem;
+  border-top: 1px solid var(--border);
+}
+
+
+/* Phone: one column, and the stage gives up height so the controls stay reachable. */
+@media (max-width: 640px) {
+  .cp-body { grid-template-columns: 1fr; }
+  .cp-stage { min-height: 180px; }
+}
+
+/* Corner grip. Sits inside the dialog's padding so it never overlaps the Call button. */
+.cp-resize {
+  position: absolute;
+  right: 2px; bottom: 2px;
+  width: 18px; height: 18px;
+  display: grid; place-items: center;
+  color: var(--text-muted);
+  cursor: nwse-resize;
+  touch-action: none;
+  z-index: 2;
+
+  &:hover { color: var(--text-primary); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cp-dialog { transition: none; }
+}
+
+/* A resized dialog is driven by inline width/height, so the body must give up its own
+   height rather than overflow past the new bottom edge. */
+.cp-dialog { position: relative; }

@@ -6,7 +6,8 @@
   <!-- ── You: who is signed in ──────────────────────────────────────────── -->
   <p class="am-group-label">You</p>
   <div class="am-identity">
-    <span class="am-avatar" aria-hidden="true">{{ userName().charAt(0).toUpperCase() }}</span>
+    <app-user-avatar class="am-avatar" [name]="userName()"
+                     [avatarUrl]="avatarUrl()" [avatarClass]="avatarClass()" />
     <span class="am-identity-text">
       <span class="am-name">{{ userName() }}</span>
       <span class="am-email">{{ userEmail() }}</span>

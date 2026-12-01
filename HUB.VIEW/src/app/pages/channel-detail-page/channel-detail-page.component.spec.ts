@@ -168,4 +168,55 @@ describe('ChannelDetailPageComponent', () => {
       expect(send).not.toHaveBeenCalled();
     });
   });
+
+  /**
+   * One call at a time. LiveKit holds a single room per connection, so a second join would drop
+   * the first silently — the Call button has to mean something different while a call is up.
+   */
+  describe('starting a call while already in one', () => {
+    interface CallInternals {
+      startCall(): void;
+      callPreviewOpen: () => boolean;
+    }
+    const make = (inCall: boolean, channelId: string) => {
+      const f = TestBed.createComponent(ChannelDetailPageComponent);
+      const c = f.componentInstance as unknown as CallInternals & {
+        channelId: string;
+        calls: { inCall: () => boolean; room: () => unknown; minimised: { (): boolean; set(v: boolean): void } };
+        toasts: { show: jasmine.Spy };
+      };
+      // Normally set in ngOnInit from the route; these tests drive startCall() directly.
+      c.channelId = 'test-id';
+      const minimised = { value: true };
+      c.calls = {
+        inCall: () => inCall,
+        room: () => ({ channelId, title: 'Dev User' }),
+        minimised: Object.assign(() => minimised.value, { set: (v: boolean) => { minimised.value = v; } }),
+      };
+      c.toasts = { show: jasmine.createSpy('show') };
+      return { c, minimised };
+    };
+
+    it('opens the pre-join dialog when no call is running', () => {
+      const { c } = make(false, 'test-id');
+      c.startCall();
+      expect(c.callPreviewOpen()).toBeTrue();
+    });
+
+    it('restores the window instead of asking for devices again', () => {
+      const { c, minimised } = make(true, 'test-id');
+      c.startCall();
+      expect(minimised.value).toBeFalse();
+      // A second pre-join dialog over a live call is the bug this guards.
+      expect(c.callPreviewOpen()).toBeFalse();
+    });
+
+    it('refuses a call in another conversation and says why', () => {
+      const { c } = make(true, 'some-other-channel');
+      c.startCall();
+      expect(c.callPreviewOpen()).toBeFalse();
+      expect((c as unknown as { toasts: { show: jasmine.Spy } }).toasts.show)
+        .toHaveBeenCalledWith(jasmine.stringMatching(/already in a call/i));
+    });
+  });
 });

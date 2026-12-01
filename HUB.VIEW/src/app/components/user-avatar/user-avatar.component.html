@@ -1,0 +1,5 @@
+@if (showImage()) {
+  <img class="ua-img" [src]="avatarUrl()" [alt]="name()" (error)="onError()" />
+} @else {
+  <span class="ua-initial" [class]="'ua-initial ' + avatarClass()" aria-hidden="true">{{ initial() }}</span>
+}

@@ -4,6 +4,8 @@ export interface DirectoryUser {
   name: string;
   email: string;
   avatarClass: string;
+  /** Uploaded picture, or null to fall back to `avatarClass`. */
+  avatarUrl: string | null;
   isGlobalAdmin: boolean;
   isDeleted: boolean;
 }

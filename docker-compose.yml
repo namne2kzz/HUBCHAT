@@ -169,6 +169,10 @@ services:
       RabbitMq__Host: ${RABBITMQ_HOST}
       RabbitMq__User: ${RABBITMQ_USER}
       RabbitMq__Password: ${RABBITMQ_PASSWORD}
+      LiveKit__ApiKey: ${LIVEKIT_API_KEY:-devkey}
+      LiveKit__ApiSecret: ${LIVEKIT_API_SECRET:-CHANGE_THIS_LIVEKIT_SECRET_MIN_32_CHARS!}
+      # The address BROWSERS use, so it is the host's, not the container's.
+      LiveKit__PublicUrl: ${LIVEKIT_PUBLIC_URL:-ws://localhost:7880}
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT}
     expose: ["8080"]
     healthcheck:
@@ -260,6 +264,29 @@ services:
     depends_on:
       postgres: { condition: service_healthy }
     expose: ["8080"]
+
+  # SFU carrying call media. Not behind the gateway: browsers connect to it directly over
+  # WebRTC, and its UDP media ports cannot be proxied.
+  livekit:
+    container_name: hub-livekit
+    image: livekit/livekit-server:v1.13.11
+    command: ["--config", "/etc/livekit.yaml"]
+    environment:
+      # Overrides the keys in livekit.yaml. Must match the realtime service's LiveKit__ApiKey/Secret.
+      LIVEKIT_KEYS: "${LIVEKIT_API_KEY:-devkey}: ${LIVEKIT_API_SECRET:-CHANGE_THIS_LIVEKIT_SECRET_MIN_32_CHARS!}"
+    volumes:
+      - ./livekit.yaml:/etc/livekit.yaml:ro
+    ports:
+      - "7880:7880"            # signalling (WebSocket)
+      - "7881:7881"            # media over TCP, for clients that cannot use UDP
+      - "50000-50100:50000-50100/udp"  # media
+    healthcheck:
+      # LiveKit does not ship curl; its own binary answers this.
+      test: ["CMD", "wget", "-qO-", "http://localhost:7880/"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
 
   gateway:
     container_name: hub-gateway

@@ -15,11 +15,12 @@
   border-color: var(--accent-soft);
   color: var(--accent-text);
 }
-/* DM / Group DM — success tint */
+/* DM / Group DM — same accent tint as a private channel. --success used to sit here, but
+   green carries no meaning for a conversation and stayed green whatever accent was chosen. */
 .topbar-chan-icon--dm {
-  background: color-mix(in srgb, var(--success) 10%, transparent);
-  border-color: color-mix(in srgb, var(--success) 25%, transparent);
-  color: var(--success);
+  background: var(--accent-subtle);
+  border-color: var(--accent-soft);
+  color: var(--accent-text);
 }
 
 /* Conversation and Details are columns of one row: the panel then starts at the top of the
@@ -71,6 +72,22 @@
 
 /* ── Pinned-messages dialog (opened from the topbar pin icon) ───────────────── */
 .icon-btn-badge { position: relative; }
+
+/* An unanswered call pulses, because a static button cannot say "ringing". The animation is
+   dropped for anyone who asked for reduced motion; the colour still carries the state. */
+.icon-btn-ring {
+  color: var(--success);
+  animation: call-ring 1.4s ease-in-out infinite;
+}
+
+@keyframes call-ring {
+  0%, 100% { transform: scale(1); }
+  50%      { transform: scale(1.12); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .icon-btn-ring { animation: none; }
+}
 .icon-badge {
   position: absolute; top: -3px; right: -3px;
   min-width: 15px; height: 15px; padding: 0 3px;
@@ -204,10 +221,11 @@
   /* The type icon repeats what the name already says and costs 34px the title needs. */
   .topbar-chan-icon { display: none; }
   .topbar-actions { gap: 2px; margin-left: auto; flex-shrink: 0; }
-  /* Everything except Search is reachable from the Details sheet. */
+  /* Everything except Search and Call is reachable from the Details sheet. Call is not: it is
+     a primary action, and burying it behind a sheet is how a phone user never finds it. */
   .topbar-actions > .conn-pill,
   .topbar-actions > .icon-btn-badge,
-  .topbar-actions > .icon-btn:not(.icon-btn-search) { display: none; }
+  .topbar-actions > .icon-btn:not(.icon-btn-search):not(.icon-btn-call) { display: none; }
 }
 
 /* In-channel search bar (shown below topbar) */

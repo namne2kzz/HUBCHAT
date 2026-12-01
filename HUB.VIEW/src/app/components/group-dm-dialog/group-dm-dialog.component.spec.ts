@@ -11,7 +11,7 @@ describe('GroupDmDialogComponent', () => {
   let component: GroupDmDialogComponent;
 
   const user = (id: string): DirectoryUser => ({
-    id, name: `User ${id}`, email: `${id}@x.com`, avatarClass: 'bg-sky-600', isGlobalAdmin: false, isDeleted: false,
+    id, name: `User ${id}`, email: `${id}@x.com`, avatarClass: 'bg-sky-600', avatarUrl: null, isGlobalAdmin: false, isDeleted: false,
   });
 
   const inner = () => component as unknown as {

@@ -1,0 +1,40 @@
+# LiveKit SFU — carries call media. Browsers reach this directly, not through the API gateway:
+# WebRTC needs UDP and its own signalling, neither of which survives a reverse proxy usefully.
+port: 7880
+
+rtc:
+  # Media ports. A range this wide is only workable because the container uses host networking in
+  # production; in bridge mode Docker would have to publish all 100, which is slow to start.
+  port_range_start: 50000
+  port_range_end: 50100
+  tcp_port: 7881
+  # STUN only for now. This lets a client discover its public address and connect directly to the
+  # SFU. It does NOT relay: where UDP is blocked outright, or NAT is symmetric, the connection
+  # simply fails — roughly 8-15% of connections on corporate networks.
+  #
+  # To fix that later, enable the `turn` block below and point clients at it. No code changes: the
+  # SFU advertises its own ICE servers to clients during negotiation.
+  use_external_ip: true
+
+# TURN relay — disabled. Enable when calls start failing on restricted networks.
+# Requires port 443 (or 5349) reachable and a TLS certificate; without TLS, the networks that
+# need TURN are usually the same ones that block plain-UDP TURN too.
+turn:
+  enabled: false
+  # domain: calls.example.com
+  # tls_port: 5349
+  # udp_port: 3478
+
+keys:
+  # Overridden per environment by LIVEKIT_KEYS. This default matches appsettings.json so a
+  # developer can run the stack without inventing credentials.
+  devkey: CHANGE_THIS_LIVEKIT_SECRET_MIN_32_CHARS!
+
+# Rooms are created by the first participant to join with a valid token and disappear once empty.
+room:
+  auto_create: true
+  empty_timeout: 60
+  departure_timeout: 20
+
+logging:
+  level: info

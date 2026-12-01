@@ -156,9 +156,8 @@
                 (click)="addMember(user)"
                 [disabled]="!!adding()"
                 type="button">
-                <div class="avatar add-picker-avatar">
-                  {{ user.name.charAt(0).toUpperCase() }}
-                </div>
+                <app-user-avatar class="avatar add-picker-avatar" [name]="user.name"
+                                 [avatarUrl]="user.avatarUrl" [avatarClass]="user.avatarClass" />
                 <div class="add-picker-info">
                   <span class="add-picker-name">{{ user.name }}</span>
                   <span class="add-picker-email">{{ user.email }}</span>
