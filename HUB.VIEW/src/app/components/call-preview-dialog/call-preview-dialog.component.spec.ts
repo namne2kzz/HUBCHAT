@@ -19,6 +19,8 @@ describe('CallPreviewDialogComponent', () => {
     level: ReturnType<typeof signal<number>>;
     openMicrophone: jasmine.Spy;
     stopMicrophone: jasmine.Spy;
+    openCamera: jasmine.Spy;
+    stopCamera: jasmine.Spy;
     refreshDevices: jasmine.Spy;
     supported: boolean;
   };
@@ -33,6 +35,10 @@ describe('CallPreviewDialogComponent', () => {
       level: signal(0),
       openMicrophone: jasmine.createSpy('openMicrophone').and.resolveTo(openResult),
       stopMicrophone: jasmine.createSpy('stopMicrophone'),
+      // A real (track-less) MediaStream, because the template binds it to `srcObject`, which
+      // rejects anything else outright.
+      openCamera: jasmine.createSpy('openCamera').and.resolveTo(new MediaStream()),
+      stopCamera: jasmine.createSpy('stopCamera'),
       refreshDevices: jasmine.createSpy('refreshDevices').and.resolveTo(undefined),
       supported: true,
     };
@@ -232,6 +238,59 @@ describe('CallPreviewDialogComponent', () => {
       overlay.dispatchEvent(new MouseEvent('click', { bubbles: true }));
 
       expect(closed).toBeFalse();
+    });
+  });
+
+  describe('camera', () => {
+    it('starts with the camera off and opens no device', async () => {
+      await create();
+
+      expect(member<() => boolean>('cameraOff')()).toBeTrue();
+      expect(media.openCamera).not.toHaveBeenCalled();
+      expect(text()).toContain('Your camera is off');
+    });
+
+    /** Clicks the camera button on the stage bar and lets the open settle. */
+    async function clickCamera(): Promise<void> {
+      const buttons = Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('.cp-round'));
+      // Second round button on the stage bar: mic first, then camera.
+      buttons[1].click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+    }
+
+    it('opens the camera and shows the preview once turned on', async () => {
+      await create();
+
+      await clickCamera();
+
+      expect(media.openCamera).toHaveBeenCalled();
+      expect((fixture.nativeElement as HTMLElement).querySelector('.cp-preview')).not.toBeNull();
+    });
+
+    it('falls back to off when the camera is refused, and says why', async () => {
+      await create();
+      media.openCamera.and.resolveTo('denied');
+
+      await clickCamera();
+
+      // A button left showing "on" over a black stage is the thing to avoid here.
+      expect(member<() => boolean>('cameraOff')()).toBeTrue();
+      expect(text()).toContain('Camera blocked');
+    });
+
+    it('joins with the camera choice it was left on', async () => {
+      await create();
+      let choice: { cameraOff: boolean } | undefined;
+      fixture.componentInstance.join.subscribe(c => { choice = c; });
+
+      // Through the button rather than the method, so `this` is the component.
+      (fixture.nativeElement as HTMLElement)
+        .querySelector<HTMLButtonElement>('.btn-primary')!.click();
+
+      expect(choice?.cameraOff).toBeTrue();
     });
   });
 });

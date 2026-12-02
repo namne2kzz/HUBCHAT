@@ -28,6 +28,8 @@ export class MediaDevicesService {
   readonly level = signal(0);
 
   private stream?: MediaStream;
+  /** Preview camera stream, separate from the microphone's so each can be stopped alone. */
+  private cameraStream?: MediaStream;
   private audioCtx?: AudioContext;
   private analyser?: AnalyserNode;
   private rafId?: number;
@@ -65,6 +67,38 @@ export class MediaDevicesService {
     await this.refreshDevices();
     this.startMeter(this.stream);
     return null;
+  }
+
+  /**
+   * Opens a camera for the pre-join preview.
+   *
+   * Kept on its own stream rather than added to the microphone's: the two are toggled
+   * independently, and stopping one must not take the other's tracks with it.
+   * @param deviceId Camera to open, or empty for the system default.
+   * @returns The live stream on success, or why it failed.
+   */
+  async openCamera(deviceId = ''): Promise<MediaStream | MediaError> {
+    if (!this.supported) return 'unknown';
+
+    this.stopCamera();
+    try {
+      this.cameraStream = await navigator.mediaDevices.getUserMedia({
+        audio: false,
+        video: deviceId ? { deviceId: { exact: deviceId } } : true,
+      });
+    } catch (err) {
+      return this.classify(err);
+    }
+
+    // Labels stay blank until a capture has been granted, so this runs after, not before.
+    await this.refreshDevices();
+    return this.cameraStream;
+  }
+
+  /** Releases the camera. Safe to call when nothing is open. */
+  stopCamera(): void {
+    this.cameraStream?.getTracks().forEach(t => t.stop());
+    this.cameraStream = undefined;
   }
 
   /** Releases the microphone and stops the meter. Safe to call when nothing is open. */

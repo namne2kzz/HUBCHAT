@@ -61,12 +61,17 @@
             <span class="cw-act-label">Mic</span>
           </button>
 
-          <!-- Camera and screen share: their place in the row is settled now, so shipping them
-               later is a behaviour change rather than a re-layout. -->
-          <button type="button" class="cw-act" disabled title="Camera — coming soon">
-            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <line x1="2" y1="2" x2="22" y2="22"/><path d="M16 16v2a2 2 0 01-2 2H4a2 2 0 01-2-2V8a2 2 0 012-2h2m4 0h4a2 2 0 012 2v2l4-3v10"/>
-            </svg>
+          <button type="button" class="cw-act" [class.cw-act--off]="!cameraOn()" (click)="toggleCamera()"
+                  [attr.aria-pressed]="cameraOn()" [title]="cameraOn() ? 'Turn camera off' : 'Turn camera on'">
+            @if (cameraOn()) {
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M16 8a2 2 0 00-2-2H4a2 2 0 00-2 2v8a2 2 0 002 2h10a2 2 0 002-2v-2l4 3V7l-4 3z"/>
+              </svg>
+            } @else {
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="2" y1="2" x2="22" y2="22"/><path d="M16 16v2a2 2 0 01-2 2H4a2 2 0 01-2-2V8a2 2 0 012-2h2m4 0h4a2 2 0 012 2v2l4-3v10"/>
+              </svg>
+            }
             <span class="cw-act-label">Camera</span>
           </button>
 
@@ -103,10 +108,18 @@
         <div class="cw-stage" [style.--cw-cols]="columns()">
           @for (p of participants(); track p.userId) {
             <div class="cw-tile">
-              <!-- [class] and [class.x] on one element fight: the string binding wins and the
-                   speaking ring never appeared. The colour class belongs to the avatar now. -->
-              <app-user-avatar class="cw-avatar" [class.cw-avatar--speaking]="p.speaking"
-                               [name]="p.name" [avatarUrl]="p.avatarUrl" [avatarClass]="p.avatarClass" />
+              @if (videoOf(p.userId); as track) {
+                <!-- muted: the voice comes down the audio track, so an unmuted video element
+                     would play everyone twice. Mirrored for yourself only — a mirrored remote
+                     person looks wrong, a mirrored self looks like a mirror. -->
+                <video class="cw-video" [class.cw-video--mirror]="p.isLocal"
+                       [appVideoTrack]="track" autoplay playsinline muted></video>
+              } @else {
+                <!-- [class] and [class.x] on one element fight: the string binding wins and the
+                     speaking ring never appeared. The colour class belongs to the avatar now. -->
+                <app-user-avatar class="cw-avatar" [class.cw-avatar--speaking]="p.speaking"
+                                 [name]="p.name" [avatarUrl]="p.avatarUrl" [avatarClass]="p.avatarClass" />
+              }
 
               <span class="cw-name">
                 {{ p.name }}@if (p.isLocal) { <span class="cw-you">(you)</span> }
@@ -184,9 +197,11 @@
                   }
                 </div>
 
+                <!-- No picker on purpose: switching camera mid-call means republishing the
+                     track, and the simpler rule is to choose it before joining. -->
                 <div class="cw-field">
                   <span class="cw-field-label">Camera</span>
-                  <p class="cw-soon">Coming soon</p>
+                  <p class="cw-soon">Chosen before joining — leave and rejoin to change it.</p>
                 </div>
               </div>
             }

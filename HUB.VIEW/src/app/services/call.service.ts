@@ -5,7 +5,8 @@ import { firstValueFrom } from 'rxjs';
 // arrive through the dynamic import in join(), which keeps ~600 kB out of the chat bundle for
 // everyone who never places a call.
 import type {
-  ConnectionState, DisconnectReason, Participant, RemoteParticipant, Room, Track,
+  ConnectionState, DisconnectReason, LocalTrackPublication,
+  Participant, RemoteParticipant, Room, Track,
 } from 'livekit-client';
 import type { ConnectionQuality as LkConnectionQuality } from 'livekit-client';
 import { ConfigService } from '../core/services/config.service';
@@ -71,6 +72,14 @@ export class CallService {
   private audioHost?: HTMLElement;
 
   /**
+   * Live camera track per participant identity, for the tiles to attach.
+   *
+   * A plain signal of tracks rather than of elements: the tile owns its `<video>`, and the
+   * service only says which track belongs in it. Bumped on every publish and unpublish.
+   */
+  readonly videoTracks = signal<Record<string, Track>>({});
+
+  /**
    * Joins the call room for a channel, asking the server for a token first.
    * @param channelId Channel whose call to join.
    * @param title Name shown in the call window.
@@ -110,6 +119,14 @@ export class CallService {
         !choice.micMuted,
         choice.microphoneId ? { deviceId: { exact: choice.microphoneId } } : undefined,
       );
+      if (!choice.cameraOff) {
+        // A refused camera must not fail the whole join: the call is still worth having
+        // with audio only, and the toolbar button lets them try again once in.
+        await room.localParticipant.setCameraEnabled(
+          true,
+          choice.cameraId ? { deviceId: { exact: choice.cameraId } } : undefined,
+        ).catch(() => { /* joined without video */ });
+      }
       if (choice.speakerId) {
         await room.switchActiveDevice('audiooutput', choice.speakerId).catch(() => { /* unsupported */ });
       }
@@ -138,6 +155,27 @@ export class CallService {
     const lp = this.lkRoom?.localParticipant;
     if (!lp) return;
     await lp.setMicrophoneEnabled(!lp.isMicrophoneEnabled);
+    this.sync();
+  }
+
+  /**
+   * Toggles the local camera.
+   *
+   * Turning it on can be refused (blocked permission, camera busy elsewhere), which leaves the
+   * call running audio-only rather than dropping it.
+   * @returns Resolves once the change is published, or after a refusal has been recorded.
+   */
+  async toggleCamera(): Promise<void> {
+    const lp = this.lkRoom?.localParticipant;
+    if (!lp) return;
+
+    const turningOn = !lp.isCameraEnabled;
+    try {
+      await lp.setCameraEnabled(turningOn);
+      this.error.set(null);
+    } catch {
+      if (turningOn) this.error.set('Could not start your camera. Check it is not in use by another app.');
+    }
     this.sync();
   }
 
@@ -174,17 +212,30 @@ export class CallService {
       .on(RoomEvent.ParticipantDisconnected, resync)
       .on(RoomEvent.TrackMuted, resync)
       .on(RoomEvent.TrackUnmuted, resync)
-      .on(RoomEvent.LocalTrackPublished, resync)
+      // The local camera never arrives as a subscription — the publisher does not subscribe to
+      // itself — so the local tile only ever gets a picture through these two.
+      .on(RoomEvent.LocalTrackPublished, (pub: LocalTrackPublication) => {
+        if (pub.track && pub.kind === LkTrack.Kind.Video) {
+          this.putVideo(room.localParticipant.identity, pub.track);
+        }
+        this.sync();
+      })
+      .on(RoomEvent.LocalTrackUnpublished, (pub: LocalTrackPublication) => {
+        if (pub.kind === LkTrack.Kind.Video) this.dropVideo(room.localParticipant.identity);
+        this.sync();
+      })
       .on(RoomEvent.ActiveSpeakersChanged, resync)
       .on(RoomEvent.ConnectionQualityChanged, resync)
-      .on(RoomEvent.TrackSubscribed, (track: Track, _pub, _participant: RemoteParticipant) => {
+      .on(RoomEvent.TrackSubscribed, (track: Track, _pub, participant: RemoteParticipant) => {
         // Remote audio has to be in the DOM to play. A container the service owns keeps playback
         // alive while the user navigates away from the call window.
         if (track.kind === LkTrack.Kind.Audio) this.audioHost?.appendChild(track.attach());
+        else if (track.kind === LkTrack.Kind.Video) this.putVideo(participant.identity, track);
         this.sync();
       })
-      .on(RoomEvent.TrackUnsubscribed, (track: Track) => {
+      .on(RoomEvent.TrackUnsubscribed, (track: Track, _pub, participant: RemoteParticipant) => {
         track.detach().forEach(el => el.remove());
+        if (track.kind === LkTrack.Kind.Video) this.dropVideo(participant.identity);
         this.sync();
       })
       .on(RoomEvent.ConnectionStateChanged, (s: ConnectionState) => {
@@ -195,6 +246,20 @@ export class CallService {
         if (reason === LkReason.ROOM_DELETED) this.error.set('The call ended.');
         void this.teardown();
       });
+  }
+
+  /** Records a participant's camera track so their tile can attach it. */
+  private putVideo(identity: string, track: Track): void {
+    this.videoTracks.update(v => ({ ...v, [identity]: track }));
+  }
+
+  /** Forgets a participant's camera track, so the tile falls back to the avatar. */
+  private dropVideo(identity: string): void {
+    this.videoTracks.update(v => {
+      const next = { ...v };
+      delete next[identity];
+      return next;
+    });
   }
 
   /** Rebuilds the participant list from the room's current state. */
@@ -276,6 +341,7 @@ export class CallService {
     }
     // Leftover audio elements play nothing and accumulate across calls.
     while (this.audioHost?.firstChild) this.audioHost.removeChild(this.audioHost.firstChild);
+    this.videoTracks.set({});
     this.participants.set([]);
     this.room.set(null);
     this.minimised.set(false);

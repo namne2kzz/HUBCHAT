@@ -47,6 +47,17 @@
 
 /* ── Stage ──────────────────────────────────────────────────────────────── */
 
+/* Fills the stage the avatar used to sit in. Mirrored: this is your own camera, and people
+   expect a mirror when looking at themselves. */
+.cp-preview {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scaleX(-1);
+}
+
 .cp-stage {
   position: relative;
   /* Grows with the dialog rather than staying a fixed band in the middle of a larger box. */

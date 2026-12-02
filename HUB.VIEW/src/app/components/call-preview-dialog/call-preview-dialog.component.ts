@@ -63,9 +63,17 @@ export class CallPreviewDialogComponent implements OnInit {
   protected readonly speakers    = this.media.speakers;
   protected readonly level       = this.media.level;
 
-  protected readonly micId    = signal('');
-  protected readonly spkId    = signal('');
-  protected readonly micMuted = signal(false);
+  protected readonly cameras  = this.media.cameras;
+
+  protected readonly micId     = signal('');
+  protected readonly spkId     = signal('');
+  protected readonly camId     = signal('');
+  protected readonly micMuted  = signal(false);
+  /** Joining with the camera off is the default: a call should never surprise you on camera. */
+  protected readonly cameraOff = signal(true);
+
+  /** Live preview stream, or null when the camera is off or refused. */
+  protected readonly previewStream = signal<MediaStream | null>(null);
 
   /**
    * Dialog size in pixels, or null to use the CSS default. Remembered, because someone who
@@ -118,6 +126,8 @@ export class CallPreviewDialogComponent implements OnInit {
   }
   /** Why the microphone could not be opened, or null while it is fine. */
   protected readonly micError = signal<MediaError | null>(null);
+  /** Why the camera could not be opened, or null while it is fine. */
+  protected readonly camError = signal<MediaError | null>(null);
   protected readonly checking = signal(true);
 
   /** Speaker choice only means something where the browser implements setSinkId. */
@@ -142,6 +152,16 @@ export class CallPreviewDialogComponent implements OnInit {
     }
   });
 
+  protected readonly camErrorText = computed(() => {
+    switch (this.camError()) {
+      case 'denied':  return 'Camera blocked. Allow it in your browser’s site settings, then try again.';
+      case 'missing': return 'No camera found.';
+      case 'busy':    return 'Your camera is in use by another app.';
+      case 'unknown': return 'Could not open the camera on this browser.';
+      default:        return '';
+    }
+  });
+
   /** Joining without a microphone is allowed — listening is a legitimate way to attend. */
   protected readonly canJoin = computed(() => !this.joining());
 
@@ -151,7 +171,18 @@ export class CallPreviewDialogComponent implements OnInit {
       const id = this.micId();
       void this.openMic(id);
     });
-    this.destroyRef.onDestroy(() => this.media.stopMicrophone());
+
+    // Same for the camera, which also has to close again when it is switched off.
+    effect(() => {
+      const off = this.cameraOff();
+      const id  = this.camId();
+      void this.openCamera(off, id);
+    });
+
+    this.destroyRef.onDestroy(() => {
+      this.media.stopMicrophone();
+      this.media.stopCamera();
+    });
   }
 
   /** Restores the last-used devices before the first capture, so it opens the right one. */
@@ -159,6 +190,10 @@ export class CallPreviewDialogComponent implements OnInit {
     const prefs = this.storage.get<DevicePrefs>(PREF_KEY) ?? {};
     this.spkId.set(prefs.speakerId ?? '');
     this.micMuted.set(prefs.micMuted ?? false);
+    this.camId.set(prefs.cameraId ?? '');
+    // Deliberately not restored from prefs: the camera starts off every time, so a call never
+    // opens with a live picture the person did not ask for in this moment.
+    this.cameraOff.set(true);
     // Set last: this triggers the effect that opens capture.
     this.micId.set(prefs.microphoneId ?? '');
   }
@@ -194,6 +229,7 @@ export class CallPreviewDialogComponent implements OnInit {
   protected readonly micOptions = computed(() =>
     this.toOptions(this.microphones(), this.checking() ? 'Checking…' : 'No microphone'));
   protected readonly spkOptions = computed(() => this.toOptions(this.speakers(), 'No speaker'));
+  protected readonly camOptions = computed(() => this.toOptions(this.cameras(), 'No camera'));
 
   /** Index of the chosen microphone, or -1 for the default. */
   protected readonly micIndex = computed(() => {
@@ -217,8 +253,23 @@ export class CallPreviewDialogComponent implements OnInit {
     this.spkId.set(i === null || i < 0 ? '' : this.speakers()[i]?.id ?? '');
   }
 
+  /** Index of the chosen camera, or -1 for the default. */
+  protected readonly camIndex = computed(() => {
+    const i = this.cameras().findIndex(d => d.id === this.camId());
+    return i < 0 ? -1 : i;
+  });
+
+  /** @param i Index chosen in the camera picker, or -1 for the default. */
+  protected onCameraPicked(i: number | null): void {
+    this.camId.set(i === null || i < 0 ? '' : this.cameras()[i]?.id ?? '');
+  }
+
   protected toggleMute(): void {
     this.micMuted.update(m => !m);
+  }
+
+  protected toggleCamera(): void {
+    this.cameraOff.update(off => !off);
   }
 
   /** Confirms the choice, remembering it for next time. */
@@ -226,13 +277,14 @@ export class CallPreviewDialogComponent implements OnInit {
     const choice: CallPreviewChoice = {
       microphoneId: this.micId(),
       speakerId: this.spkId(),
-      cameraId: '',
+      cameraId: this.camId(),
       micMuted: this.micMuted(),
-      cameraOff: true,
+      cameraOff: this.cameraOff(),
     };
     this.storage.set<DevicePrefs>(PREF_KEY, {
       microphoneId: choice.microphoneId,
       speakerId: choice.speakerId,
+      cameraId: choice.cameraId,
       micMuted: choice.micMuted,
     });
     this.join.emit(choice);
@@ -243,5 +295,35 @@ export class CallPreviewDialogComponent implements OnInit {
     const err = await this.media.openMicrophone(deviceId);
     this.micError.set(err);
     this.checking.set(false);
+  }
+
+  /**
+   * Opens or closes the preview camera.
+   * @param off True to close it.
+   * @param deviceId Camera to open, or empty for the default.
+   */
+  private async openCamera(off: boolean, deviceId: string): Promise<void> {
+    if (off) {
+      this.media.stopCamera();
+      this.previewStream.set(null);
+      // The error is left alone: turning the camera off is also how a refusal is recorded,
+      // and clearing it here would wipe the message before it is ever shown.
+      return;
+    }
+
+    this.camError.set(null);
+
+    const result = await this.media.openCamera(deviceId);
+    if (typeof result === 'string') {
+      this.previewStream.set(null);
+      // Back to off, so the button matches what the person can actually see. This re-runs the
+      // effect, which is why the off branch above must not clear the error set here.
+      this.cameraOff.set(true);
+      this.camError.set(result);
+      return;
+    }
+
+    this.camError.set(null);
+    this.previewStream.set(result);
   }
 }

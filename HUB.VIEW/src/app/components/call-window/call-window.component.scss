@@ -181,6 +181,21 @@
   align-items: center; justify-content: center; gap: 0.9rem;
 }
 
+/* A tile with video is a framed rectangle rather than a circle: cropping a face into a circle
+   throws away most of the picture. object-fit: cover keeps the aspect ratio and fills the
+   frame, so a portrait phone camera does not letterbox the tile. */
+.cw-video {
+  width: 100%;
+  max-height: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: 12px;
+  background: #000;
+}
+
+/* Your own picture is a mirror: people expect to move left and see themselves move left. */
+.cw-video--mirror { transform: scaleX(-1); }
+
 /* Big circles, not boxed tiles: with no video there is nothing to frame, and a large avatar
    is what tells you at a glance who is on the call. */
 .cw-avatar {

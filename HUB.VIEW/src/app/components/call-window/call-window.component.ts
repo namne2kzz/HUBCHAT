@@ -8,6 +8,8 @@ import { AppDropdownComponent } from '../app-dropdown/app-dropdown.component';
 import { DropdownOption } from '../../models/dropdown.model';
 import { StorageService } from '../../core/services/storage.service';
 import { UserAvatarComponent } from '../user-avatar/user-avatar.component';
+import { VideoTrackDirective } from './video-track.directive';
+import type { Track } from 'livekit-client';
 
 /** Where the collapsed bar was last dropped. */
 const BAR_POS_KEY = 'hub_call_bar_pos';
@@ -40,7 +42,7 @@ function clampToViewport(right: number, bottom: number, el: HTMLElement): { righ
 @Component({
   selector: 'app-call-window',
   standalone: true,
-  imports: [AppDropdownComponent, UserAvatarComponent],
+  imports: [AppDropdownComponent, UserAvatarComponent, VideoTrackDirective],
   templateUrl: './call-window.component.html',
   styleUrl: './call-window.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -56,6 +58,19 @@ export class CallWindowComponent implements OnDestroy {
   protected readonly state        = this.calls.state;
   protected readonly micMuted     = this.calls.micMuted;
   protected readonly error        = this.calls.error;
+
+  /** True while the local camera is publishing. */
+  protected readonly cameraOn = computed(
+    () => this.participants().find(p => p.isLocal)?.cameraOn ?? false);
+
+  /**
+   * The camera track to show in a tile, if that person has one.
+   * @param userId Participant identity.
+   * @returns The track, or undefined to fall back to the avatar.
+   */
+  protected videoOf(userId: string): Track | undefined {
+    return this.calls.videoTracks()[userId];
+  }
 
   /** Collapsed to a bar, so a call can continue while the user reads another channel. */
   protected readonly minimised = this.calls.minimised;
@@ -226,6 +241,11 @@ export class CallWindowComponent implements OnDestroy {
   ngOnDestroy(): void {
     clearInterval(this.timer);
     this.calls.setAudioHost(undefined);
+  }
+
+  /** Turns the local camera on or off. */
+  protected toggleCamera(): void {
+    void this.calls.toggleCamera();
   }
 
   protected toggleMic(): void {

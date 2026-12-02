@@ -28,8 +28,9 @@ describe('CallWindowComponent', () => {
     micMuted: ReturnType<typeof signal<boolean>>;
     error: ReturnType<typeof signal<string | null>>;
     minimised: ReturnType<typeof signal<boolean>>;
+    videoTracks: ReturnType<typeof signal<Record<string, unknown>>>;
     setAudioHost: jasmine.Spy; switchDevice: jasmine.Spy;
-    toggleMic: jasmine.Spy; leave: jasmine.Spy;
+    toggleMic: jasmine.Spy; toggleCamera: jasmine.Spy; leave: jasmine.Spy;
   };
   let media: { microphones: ReturnType<typeof signal>; speakers: ReturnType<typeof signal>; refreshDevices: jasmine.Spy };
 
@@ -41,9 +42,11 @@ describe('CallWindowComponent', () => {
       micMuted: signal(false),
       error: signal<string | null>(null),
       minimised: signal(false),
+      videoTracks: signal<Record<string, unknown>>({}),
       setAudioHost: jasmine.createSpy('setAudioHost'),
       switchDevice: jasmine.createSpy('switchDevice').and.resolveTo(undefined),
       toggleMic: jasmine.createSpy('toggleMic').and.resolveTo(undefined),
+      toggleCamera: jasmine.createSpy('toggleCamera').and.resolveTo(undefined),
       leave: jasmine.createSpy('leave').and.resolveTo(undefined),
     };
     media = {
@@ -153,5 +156,44 @@ describe('CallWindowComponent', () => {
     fixture.detectChanges();
 
     expect(host().querySelector('.cw-error')?.textContent).toContain('Could not connect');
+  });
+
+  describe('video', () => {
+    it('shows the avatar while nobody has a camera on', () => {
+      expect(host().querySelector('.cw-video')).toBeNull();
+      expect(host().querySelector('.cw-avatar')).not.toBeNull();
+    });
+
+    it('replaces the avatar with a video element once a track arrives', () => {
+      calls.videoTracks.set({ me: { attach: () => undefined, detach: () => [] } });
+      fixture.detectChanges();
+
+      expect(host().querySelector('.cw-video')).not.toBeNull();
+      expect(host().querySelector('.cw-avatar')).toBeNull();
+    });
+
+    it('mirrors your own picture but not other people’s', () => {
+      calls.participants.set([
+        person({ userId: 'me', name: 'Me', isLocal: true }),
+        person({ userId: 'u1', name: 'Alice' }),
+      ]);
+      const track = { attach: () => undefined, detach: () => [] };
+      calls.videoTracks.set({ me: track, u1: track });
+      fixture.detectChanges();
+
+      const videos = Array.from(host().querySelectorAll('.cw-video'));
+      expect(videos.length).toBe(2);
+      expect(videos[0].classList).toContain('cw-video--mirror');
+      expect(videos[1].classList).not.toContain('cw-video--mirror');
+    });
+
+    it('asks the service to toggle the camera', () => {
+      const camera = Array.from(host().querySelectorAll<HTMLButtonElement>('.cw-act'))
+        .find(b => b.textContent?.includes('Camera'));
+
+      camera!.click();
+
+      expect(calls.toggleCamera).toHaveBeenCalled();
+    });
   });
 });
