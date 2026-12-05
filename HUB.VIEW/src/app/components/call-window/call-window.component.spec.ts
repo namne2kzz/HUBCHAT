@@ -4,13 +4,16 @@ import { CallWindowComponent } from './call-window.component';
 import { CallService } from '../../services/call.service';
 import { MediaDevicesService } from '../../core/services/media-devices.service';
 import { CallParticipant, CallRoom } from '../../models/call.model';
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { ConfigService } from '../../core/services/config.service';
 
 /** Builds a participant with only the fields a test cares about spelled out. */
 function person(over: Partial<CallParticipant> = {}): CallParticipant {
   return {
     userId: 'u1', name: 'Alice', avatarClass: 'bg-sky-700', avatarUrl: null, isLocal: false,
     micOn: true, cameraOn: false, screenSharing: false, speaking: false,
-    audioLevel: 0, quality: 'good', ...over,
+    audioLevel: 0, quality: 'good', handRaised: false, isHost: false, ...over,
   };
 }
 
@@ -29,8 +32,13 @@ describe('CallWindowComponent', () => {
     error: ReturnType<typeof signal<string | null>>;
     minimised: ReturnType<typeof signal<boolean>>;
     videoTracks: ReturnType<typeof signal<Record<string, unknown>>>;
+    screenSharing: ReturnType<typeof signal<boolean>>;
+    handRaised: ReturnType<typeof signal<boolean>>;
+    isHost: ReturnType<typeof signal<boolean>>;
     setAudioHost: jasmine.Spy; switchDevice: jasmine.Spy;
-    toggleMic: jasmine.Spy; toggleCamera: jasmine.Spy; leave: jasmine.Spy;
+    toggleMic: jasmine.Spy; toggleCamera: jasmine.Spy;
+    toggleScreenShare: jasmine.Spy; toggleHand: jasmine.Spy;
+    muteParticipant: jasmine.Spy; leave: jasmine.Spy;
   };
   let media: { microphones: ReturnType<typeof signal>; speakers: ReturnType<typeof signal>; refreshDevices: jasmine.Spy };
 
@@ -43,10 +51,16 @@ describe('CallWindowComponent', () => {
       error: signal<string | null>(null),
       minimised: signal(false),
       videoTracks: signal<Record<string, unknown>>({}),
+      screenSharing: signal(false),
+      handRaised: signal(false),
+      isHost: signal(false),
       setAudioHost: jasmine.createSpy('setAudioHost'),
       switchDevice: jasmine.createSpy('switchDevice').and.resolveTo(undefined),
       toggleMic: jasmine.createSpy('toggleMic').and.resolveTo(undefined),
       toggleCamera: jasmine.createSpy('toggleCamera').and.resolveTo(undefined),
+      toggleScreenShare: jasmine.createSpy('toggleScreenShare').and.resolveTo(undefined),
+      toggleHand: jasmine.createSpy('toggleHand').and.resolveTo(undefined),
+      muteParticipant: jasmine.createSpy('muteParticipant').and.resolveTo(undefined),
       leave: jasmine.createSpy('leave').and.resolveTo(undefined),
     };
     media = {
@@ -60,6 +74,9 @@ describe('CallWindowComponent', () => {
       providers: [
         { provide: CallService, useValue: calls },
         { provide: MediaDevicesService, useValue: media },
+        // Reached by the invite picker; these specs never open it, so stubs are enough.
+        provideHttpClient(), provideHttpClientTesting(),
+        { provide: ConfigService, useValue: { apiBaseUrl: '', hubUrl: '', dashboardUrl: '' } },
       ],
     }).compileComponents();
 
@@ -158,6 +175,19 @@ describe('CallWindowComponent', () => {
     expect(host().querySelector('.cw-error')?.textContent).toContain('Could not connect');
   });
 
+  it('lets the person dismiss the message without leaving the call', () => {
+    calls.error.set('Someone else started sharing, so your screen share stopped.');
+    fixture.detectChanges();
+
+    host().querySelector<HTMLButtonElement>('.cw-error-close')!.click();
+    fixture.detectChanges();
+
+    expect(calls.error()).toBeNull();
+    expect(host().querySelector('.cw-error')).toBeNull();
+    // Dismissing a message is not hanging up.
+    expect(calls.leave).not.toHaveBeenCalled();
+  });
+
   describe('video', () => {
     it('shows the avatar while nobody has a camera on', () => {
       expect(host().querySelector('.cw-video')).toBeNull();
@@ -165,7 +195,7 @@ describe('CallWindowComponent', () => {
     });
 
     it('replaces the avatar with a video element once a track arrives', () => {
-      calls.videoTracks.set({ me: { attach: () => undefined, detach: () => [] } });
+      calls.videoTracks.set({ 'me|camera': { attach: () => undefined, detach: () => [] } });
       fixture.detectChanges();
 
       expect(host().querySelector('.cw-video')).not.toBeNull();
@@ -178,7 +208,7 @@ describe('CallWindowComponent', () => {
         person({ userId: 'u1', name: 'Alice' }),
       ]);
       const track = { attach: () => undefined, detach: () => [] };
-      calls.videoTracks.set({ me: track, u1: track });
+      calls.videoTracks.set({ 'me|camera': track, 'u1|camera': track });
       fixture.detectChanges();
 
       const videos = Array.from(host().querySelectorAll('.cw-video'));
@@ -194,6 +224,134 @@ describe('CallWindowComponent', () => {
       camera!.click();
 
       expect(calls.toggleCamera).toHaveBeenCalled();
+    });
+  });
+
+  describe('screen share', () => {
+    const track = (): unknown => ({ attach: () => undefined, detach: () => [] });
+
+    it('gives a shared screen its own wide tile', () => {
+      calls.videoTracks.set({ 'u1|screen_share': track() });
+      calls.participants.set([person({ userId: 'u1', name: 'Alice' })]);
+      fixture.detectChanges();
+
+      const screen = host().querySelector('.cw-tile--screen');
+      expect(screen).not.toBeNull();
+      expect(screen?.textContent).toContain('Alice is sharing');
+    });
+
+    it('reads "You are sharing" on your own share, not "You is"', () => {
+      calls.videoTracks.set({ 'me|screen_share': track() });
+      fixture.detectChanges();
+
+      expect(host().querySelector('.cw-tile--screen')?.textContent).toContain('You are sharing');
+    });
+
+    it('keeps the camera tile when the same person also shares a screen', () => {
+      // The reason tracks are keyed by source: one identity, two live video tracks.
+      calls.videoTracks.set({ 'me|camera': track(), 'me|screen_share': track() });
+      fixture.detectChanges();
+
+      expect(host().querySelectorAll('.cw-video').length).toBe(2);
+      expect(host().querySelectorAll('.cw-tile--screen').length).toBe(1);
+    });
+
+    it('asks the service to toggle sharing', () => {
+      const share = Array.from(host().querySelectorAll<HTMLButtonElement>('.cw-act'))
+        .find(b => b.getAttribute('title')?.includes('Share screen'));
+
+      share!.click();
+
+      expect(calls.toggleScreenShare).toHaveBeenCalled();
+    });
+
+    it('marks who is sharing and who has a camera on in the People list', () => {
+      calls.participants.set([
+        person({ userId: 'me', name: 'Me', isLocal: true, screenSharing: true }),
+        person({ userId: 'u1', name: 'Alice', cameraOn: true }),
+        person({ userId: 'u2', name: 'Bob' }),
+      ]);
+      fixture.detectChanges();
+
+      // The People button opens the panel these rows live in.
+      const people = Array.from(host().querySelectorAll<HTMLButtonElement>('.cw-act'))
+        .find(b => b.textContent?.includes('People'));
+      people!.click();
+      fixture.detectChanges();
+
+      const flags = Array.from(host().querySelectorAll('.cw-person-flag'))
+        .map(el => el.getAttribute('title'));
+      expect(flags).toContain('Sharing their screen');
+      expect(flags).toContain('Camera on');
+      // Bob contributes neither, so he gets no marker.
+      expect(flags.length).toBe(2);
+    });
+
+    it('shows a waving hand over the tile of whoever raised one', () => {
+      calls.participants.set([
+        person({ userId: 'me', name: 'Me', isLocal: true }),
+        person({ userId: 'u1', name: 'Alice', handRaised: true }),
+      ]);
+      fixture.detectChanges();
+
+      const hands = host().querySelectorAll('.cw-hand');
+      expect(hands.length).toBe(1);
+      expect(hands[0].getAttribute('title')).toBe('Alice raised their hand');
+    });
+
+    it('asks the service to raise and lower the hand', () => {
+      const hand = Array.from(host().querySelectorAll<HTMLButtonElement>('.cw-act'))
+        .find(b => b.textContent?.includes('Hand'));
+
+      hand!.click();
+
+      expect(calls.toggleHand).toHaveBeenCalled();
+    });
+
+    it('offers Mute only to a host, and never against yourself', () => {
+      calls.participants.set([
+        person({ userId: 'me', name: 'Me', isLocal: true, isHost: true }),
+        person({ userId: 'u1', name: 'Alice' }),
+        // Already muted: there is nothing for the request to do.
+        person({ userId: 'u2', name: 'Bob', micOn: false }),
+      ]);
+      calls.isHost.set(true);
+      fixture.detectChanges();
+
+      const people = Array.from(host().querySelectorAll<HTMLButtonElement>('.cw-act'))
+        .find(b => b.textContent?.includes('People'));
+      people!.click();
+      fixture.detectChanges();
+
+      const labels = Array.from(host().querySelectorAll('.cw-person-mute'))
+        .map(b => b.getAttribute('aria-label'));
+      expect(labels).toEqual(['Mute Alice']);
+    });
+
+    it('offers no Mute at all when you are not the host', () => {
+      calls.participants.set([
+        person({ userId: 'me', name: 'Me', isLocal: true }),
+        person({ userId: 'u1', name: 'Alice' }),
+      ]);
+      calls.isHost.set(false);
+      fixture.detectChanges();
+
+      const people = Array.from(host().querySelectorAll<HTMLButtonElement>('.cw-act'))
+        .find(b => b.textContent?.includes('People'));
+      people!.click();
+      fixture.detectChanges();
+
+      expect(host().querySelectorAll('.cw-person-mute').length).toBe(0);
+    });
+
+    it('offers to stop once sharing has started', () => {
+      calls.screenSharing.set(true);
+      fixture.detectChanges();
+
+      const share = Array.from(host().querySelectorAll<HTMLButtonElement>('.cw-act'))
+        .find(b => b.getAttribute('title')?.includes('Stop sharing'));
+      expect(share).withContext('button should offer to stop').not.toBeUndefined();
+      expect(share!.textContent).toContain('Stop');
     });
   });
 });

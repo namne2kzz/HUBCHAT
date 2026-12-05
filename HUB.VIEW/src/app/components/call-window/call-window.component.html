@@ -75,11 +75,23 @@
             <span class="cw-act-label">Camera</span>
           </button>
 
-          <button type="button" class="cw-act" disabled title="Share screen — coming soon">
+          <button type="button" class="cw-act" [class.cw-act--on]="handRaised()"
+                  (click)="toggleHand()" [attr.aria-pressed]="handRaised()"
+                  [title]="handRaised() ? 'Lower hand' : 'Raise hand'">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M18 11V6a2 2 0 00-2-2 2 2 0 00-2 2M14 10V4a2 2 0 00-2-2 2 2 0 00-2 2v2M10 10.5V6a2 2 0 00-2-2 2 2 0 00-2 2v8"/>
+              <path d="M18 8a2 2 0 114 0v6a8 8 0 01-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 012.83-2.82L7 15"/>
+            </svg>
+            <span class="cw-act-label">Hand</span>
+          </button>
+
+          <button type="button" class="cw-act" [class.cw-act--on]="screenSharing()"
+                  (click)="toggleScreenShare()" [attr.aria-pressed]="screenSharing()"
+                  [title]="screenSharing() ? 'Stop sharing' : 'Share screen'">
             <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/>
             </svg>
-            <span class="cw-act-label">Share</span>
+            <span class="cw-act-label">{{ screenSharing() ? 'Stop' : 'Share' }}</span>
           </button>
 
           <button type="button" class="cw-min" (click)="toggleMinimised()" title="Minimise" aria-label="Minimise call">
@@ -99,15 +111,45 @@
       </header>
 
       @if (error(); as e) {
-        <p class="cw-error" role="alert">{{ e }}</p>
+        <!-- Dismissable: most of these report something that already happened and is over, so
+             the banner would otherwise sit across the stage for the rest of the call. -->
+        <p class="cw-error" role="alert">
+          <span class="cw-error-text">{{ e }}</span>
+          <button type="button" class="cw-error-close" (click)="dismissError()"
+                  title="Dismiss" aria-label="Dismiss message">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+              <path d="M6 18L18 6M6 6l12 12"/>
+            </svg>
+          </button>
+        </p>
       }
 
       <div class="cw-body">
         <!-- The stage. Audio-only shows one large circle per person, as Teams does; video
              fills the same tiles later, and a screen share becomes a wide one among them. -->
         <div class="cw-stage" [style.--cw-cols]="columns()">
+          <!-- A shared screen is the thing everyone is looking at, so it spans the stage and
+               the faces keep their row underneath rather than competing with it. -->
+          @for (s of screenShares(); track s.key) {
+            <div class="cw-tile cw-tile--screen">
+              <video class="cw-video cw-video--screen"
+                     [appVideoTrack]="s.track" autoplay playsinline muted></video>
+              <span class="cw-name">{{ s.label }}</span>
+            </div>
+          }
+
           @for (p of participants(); track p.userId) {
             <div class="cw-tile">
+              <!-- The raised hand rides over the tile, video or avatar alike: it has to be seen
+                   without reading the People list. -->
+              @if (p.handRaised) {
+                <span class="cw-hand" [title]="p.name + ' raised their hand'">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M18 11V6a2 2 0 00-2-2 2 2 0 00-2 2M14 10V4a2 2 0 00-2-2 2 2 0 00-2 2v2M10 10.5V6a2 2 0 00-2-2 2 2 0 00-2 2v8"/>
+                    <path d="M18 8a2 2 0 114 0v6a8 8 0 01-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 012.83-2.82L7 15"/>
+                  </svg>
+                </span>
+              }
               @if (videoOf(p.userId); as track) {
                 <!-- muted: the voice comes down the audio track, so an unmuted video element
                      would play everyone twice. Mirrored for yourself only — a mirrored remote
@@ -156,6 +198,31 @@
                     <app-user-avatar class="cw-person-face" [name]="p.name"
                                      [avatarUrl]="p.avatarUrl" [avatarClass]="p.avatarClass" />
                     <span class="cw-person-name">{{ p.name }}@if (p.isLocal) { <span class="cw-you">(you)</span> }</span>
+                    <!-- Sharing and camera read before the mic icon: they say what this person
+                         is contributing to the call, which the tiles alone do not when the
+                         stage is scrolled or the window is small. -->
+                    @if (p.handRaised) {
+                      <span class="cw-person-flag cw-person-flag--hand" title="Hand raised">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                          <path d="M18 11V6a2 2 0 00-2-2 2 2 0 00-2 2M14 10V4a2 2 0 00-2-2 2 2 0 00-2 2v2M10 10.5V6a2 2 0 00-2-2 2 2 0 00-2 2v8"/>
+                          <path d="M18 8a2 2 0 114 0v6a8 8 0 01-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 012.83-2.82L7 15"/>
+                        </svg>
+                      </span>
+                    }
+                    @if (p.screenSharing) {
+                      <span class="cw-person-flag" title="Sharing their screen">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                          <rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/>
+                        </svg>
+                      </span>
+                    }
+                    @if (p.cameraOn) {
+                      <span class="cw-person-flag" title="Camera on">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                          <path d="M16 8a2 2 0 00-2-2H4a2 2 0 00-2 2v8a2 2 0 002 2h10a2 2 0 002-2v-2l4 3V7l-4 3z"/>
+                        </svg>
+                      </span>
+                    }
                     <span class="cw-person-mic" [class.cw-person-mic--off]="!p.micOn"
                           [title]="p.micOn ? 'Microphone on' : 'Muted'">
                       @if (p.micOn) {
@@ -168,9 +235,56 @@
                         </svg>
                       }
                     </span>
+
+                    <!-- Host only, and never against yourself or someone already muted: the
+                         request asks their own client to mute, which a muted one has done. -->
+                    @if (isHost() && !p.isLocal && p.micOn) {
+                      <button type="button" class="cw-person-mute" (click)="muteParticipant(p.userId)"
+                              [attr.aria-label]="'Mute ' + p.name" title="Mute for everyone">
+                        Mute
+                      </button>
+                    }
                   </li>
                 }
               </ul>
+
+              <!-- Invite, under the attendee list. Anyone in the call may invite: a meeting
+                   that needs one more person should not wait on whoever started it. -->
+              <div class="cw-invite">
+                @if (inviteOpen()) {
+                  <input class="cw-invite-search" type="text" autocomplete="off"
+                         placeholder="Search people to invite"
+                         [value]="inviteQuery()" (input)="onInviteQuery($event)" />
+
+                  @if (inviteMatches().length) {
+                    <ul class="cw-invite-list">
+                      @for (u of inviteMatches(); track u.id) {
+                        <li>
+                          <button type="button" class="cw-invite-row" (click)="invite(u)">
+                            <app-user-avatar class="cw-invite-face" [name]="u.name"
+                                             [avatarUrl]="u.avatarUrl" [avatarClass]="u.avatarClass" />
+                            <span class="cw-invite-name">{{ u.name }}</span>
+                            @if (invitedIds().has(u.id)) {
+                              <span class="cw-invite-sent">Invited</span>
+                            }
+                          </button>
+                        </li>
+                      }
+                    </ul>
+                  } @else {
+                    <p class="cw-soon">{{ inviteQuery() ? 'No match.' : 'Nobody else to invite.' }}</p>
+                  }
+
+                  <button type="button" class="cw-invite-close" (click)="inviteOpen.set(false)">Done</button>
+                } @else {
+                  <button type="button" class="cw-invite-open" (click)="openInvite()">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="22" y1="11" x2="16" y2="11"/>
+                    </svg>
+                    Invite people
+                  </button>
+                }
+              </div>
             } @else {
               <div class="cw-settings">
                 <div class="cw-field">

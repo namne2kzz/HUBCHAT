@@ -60,7 +60,7 @@ HUB **không chạy độc lập** — JWT do DASHBOARD phát hành, data pull t
 Danh sách module + độ ưu tiên: `.claude/self-test/test-plan.md`. `/self-test` không kèm argument → chạy theo ưu tiên (Cao trước). `/self-test {module}` → chỉ module đó.
 
 **KHÔNG sửa code app trong lúc self-test** — chỉ test, ghi nhận bug/improvement, để user quyết định fix.
-**KHÔNG tự promote** bug/improvement lên Nexus (work item thật trong DASHBOARD) — chỉ khi user yêu cầu rõ ràng (`RULES.md` mục 5b).
+**KHÔNG tự promote** bug/improvement lên Epoch (work item thật trong DASHBOARD) — chỉ khi user yêu cầu rõ ràng (`RULES.md` mục 5b).
 
 ---
 

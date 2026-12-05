@@ -2,7 +2,7 @@
  * Finds DASHBOARD work-item links in a message body so they can be unfurled into a preview card.
  *
  * A work-item URL looks like `{dashboardUrl}/{repoCode}/boards/{KEY}`, e.g.
- * `https://dashboard.example.com/NFLOW/boards/NFLOW-142`. The key (`NFLOW-142`) is what the API resolves.
+ * `https://dashboard.example.com/EPOCHSPACE/boards/EPOCHSPACE-142`. The key (`EPOCHSPACE-142`) is what the API resolves.
  */
 
 /** Extracts the distinct work-item keys linked in a body (max a few, to cap unfurls per message). */

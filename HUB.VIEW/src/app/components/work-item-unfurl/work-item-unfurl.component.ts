@@ -23,7 +23,7 @@ export class WorkItemUnfurlComponent {
   private readonly cache  = inject(WorkItemCacheService);
   private readonly config = inject(ConfigService);
 
-  /** The work item key to unfurl (e.g. "NFLOW-142"). */
+  /** The work item key to unfurl (e.g. "EPOCHSPACE-142"). */
   readonly key = input.required<string>();
 
   /** The resolved work item, or null while loading / when not found. */

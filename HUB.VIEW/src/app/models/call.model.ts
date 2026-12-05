@@ -91,6 +91,10 @@ export interface CallParticipant {
   micOn: boolean;
   /** True when this person is publishing camera video. */
   cameraOn: boolean;
+  /** True while this person has their hand raised. */
+  handRaised: boolean;
+  /** True when this person owns the channel, and so may mute others. */
+  isHost: boolean;
   /** True when this person is publishing a screen share. */
   screenSharing: boolean;
   /** True while this person is the loudest speaker, for the active-speaker frame. */
@@ -129,4 +133,10 @@ export interface CallSignalEvent {
   channelId: string;
   /** Who sent it. */
   byUserId: string;
+}
+
+/** Somebody asking this user to join a call, in a channel they may not belong to yet. */
+export interface CallInviteEvent extends CallSignalEvent {
+  /** The meeting's name, so the prompt can say what is being joined. Null for a plain call. */
+  eventTitle: string | null;
 }

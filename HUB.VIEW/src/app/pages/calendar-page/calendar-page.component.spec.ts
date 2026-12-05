@@ -32,8 +32,11 @@ describe('CalendarPageComponent', () => {
   });
 
   beforeEach(async () => {
-    const directory = jasmine.createSpyObj<DirectoryService>('DirectoryService', ['getMyMemberships']);
+    const directory = jasmine.createSpyObj<DirectoryService>(
+      'DirectoryService', ['getMyMemberships', 'listWorkspaceMembers']);
     directory.getMyMemberships.and.returnValue(of(memberships));
+    // Invite candidates: not what these specs assert on, but the page asks for them on load.
+    directory.listWorkspaceMembers.and.returnValue(of([]));
 
     const tz = {
       load: () => undefined,
@@ -127,5 +130,39 @@ describe('CalendarPageComponent', () => {
     (fixture.nativeElement.querySelector('.preview-backdrop') as HTMLElement).click();
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.preview')).toBeNull();
+  });
+
+  describe('the Join window', () => {
+    const HOUR = 3600_000;
+
+    /** A meeting (an event with a channel) that ended `hoursAgo` hours ago. */
+    const meeting = (hoursAgo: number): CalendarEventDto => ({
+      ...event('m1'),
+      channelId: 'c1',
+      startsAtUtc: new Date(Date.now() - (hoursAgo + 1) * HOUR).toISOString(),
+      endsAtUtc: new Date(Date.now() - hoursAgo * HOUR).toISOString(),
+    });
+
+    /** Reaches canJoin, which the template calls but TypeScript keeps protected. */
+    const canJoin = (e: CalendarEventDto): boolean =>
+      (fixture.componentInstance as unknown as { canJoin(e: CalendarEventDto): boolean }).canJoin(e);
+
+    it('offers Join while the meeting is running', () => {
+      // Ended "-1 hours ago" — it is still going.
+      expect(canJoin(meeting(-1))).toBeTrue();
+    });
+
+    it('still offers Join just inside six hours after it ended', () => {
+      expect(canJoin(meeting(5.9))).toBeTrue();
+    });
+
+    it('stops offering Join once six hours have passed', () => {
+      // The room would be empty, so the button would only disappoint whoever pressed it.
+      expect(canJoin(meeting(6.1))).toBeFalse();
+    });
+
+    it('never offers Join for a personal event', () => {
+      expect(canJoin({ ...meeting(0), channelId: null })).toBeFalse();
+    });
   });
 });

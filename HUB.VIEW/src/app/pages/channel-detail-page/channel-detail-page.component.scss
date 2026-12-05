@@ -15,12 +15,15 @@
   border-color: var(--accent-soft);
   color: var(--accent-text);
 }
-/* DM / Group DM — same accent tint as a private channel. --success used to sit here, but
-   green carries no meaning for a conversation and stayed green whatever accent was chosen. */
+/* DM / Group DM — the glyph alone, no chip around it. A person is not a place, so the badge
+   that marks a channel's type reads as clutter next to someone's name. Channels keep theirs,
+   where the tinted chip is what separates public from private at a glance. */
 .topbar-chan-icon--dm {
-  background: var(--accent-subtle);
-  border-color: var(--accent-soft);
-  color: var(--accent-text);
+  width: auto; height: auto;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  color: var(--text-secondary);
 }
 
 /* Conversation and Details are columns of one row: the panel then starts at the top of the
@@ -488,6 +491,25 @@
   padding: 0 12px 8px 16px;
   background: var(--bg-surface);
   border-bottom: 1px solid var(--border);
+
+  /* Lighter than the shared chip: these sit above the results and must not outweigh them.
+     The default fill + bold made three grey slabs the heaviest thing on an empty results
+     pane. Outline only until one is on, where the accent still marks it clearly. */
+  .chip {
+    height: 26px;
+    font-weight: 500;
+    color: var(--text-muted);
+    background: transparent;
+    border-color: var(--border);
+
+    &:hover { background: var(--bg-hover); color: var(--text-primary); }
+
+    &.is-active {
+      color: var(--accent-text);
+      background: var(--accent-subtle);
+      border-color: var(--accent-soft);
+    }
+  }
 }
 .channel-search-scope {
   margin-left: auto;

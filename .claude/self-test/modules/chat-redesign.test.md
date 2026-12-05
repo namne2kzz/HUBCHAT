@@ -1,4 +1,4 @@
-# Self-Test — chat-redesign (Nexus Hub chat UI redesign)
+# Self-Test — chat-redesign (Epoch Hub chat UI redesign)
 
 - **Business doc**: chưa có `.dod.md` riêng cho đợt redesign — case soạn theo spec redesign user cung cấp (P1/P2/P3). Phần nghiệp vụ nền: [`messages.dod.md`](../../business/messages.dod.md), [`channels.dod.md`](../../business/channels.dod.md), [`notifications.dod.md`](../../business/notifications.dod.md), [`calendar.dod.md`](../../business/calendar.dod.md).
 - **Quy tắc ghi file này**: [`../RULES.md`](../RULES.md) (mục 3)

@@ -26,7 +26,7 @@ export const ACCENTS: readonly { value: Accent; label: string; swatch: string }[
   { value: 'slate',  label: 'Slate',  swatch: '#64748B' },
 ];
 
-/** NHub's own brand hue — no `data-accent` attribute is set for it. */
+/** HubChat's own brand hue — no `data-accent` attribute is set for it. */
 const DEFAULT_ACCENT: Accent = 'orange';
 
 /**

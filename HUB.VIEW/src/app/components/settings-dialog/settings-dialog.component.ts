@@ -143,7 +143,7 @@ export class SettingsDialogComponent implements OnInit, AfterViewInit {
   protected readonly activeTab = signal<SettingsTab>('notifications');
 
   /** Deep link to where the timezone is actually editable — DASHBOARD owns user preferences. */
-  protected readonly dashboardSettingsUrl = `${this.config.dashboardUrl}/nexus/settings/general`;
+  protected readonly dashboardSettingsUrl = `${this.config.dashboardUrl}/epoch/settings/general`;
 
   /** Browser notification permission, re-read after a prompt so the banner can disappear. */
   protected readonly permission = signal<NotificationPermission | 'unsupported'>(this.readPermission());

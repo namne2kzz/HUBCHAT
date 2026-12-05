@@ -29,6 +29,7 @@ import { MessageDto } from '../models/message.model';
 import { HighlightSegment, highlightSegments, snippetAround } from '../utils/search-highlight.util';
 import { DirectoryUser, UserMemberships } from '../models/directory.model';
 import { NotificationDto, NotificationType } from '../models/notification.model';
+import { MeetingToastComponent } from '../components/meeting-toast/meeting-toast.component';
 import { stripBakedUtc } from '../utils/reminder-preview.util';
 import { CreateChannelDialogComponent } from '../components/create-channel-dialog/create-channel-dialog.component';
 import { ConfirmDialogComponent } from '../components/confirm-dialog/confirm-dialog.component';
@@ -42,7 +43,8 @@ import { ConnectionBannerComponent } from '../components/connection-banner/conne
 import { IncomingCallDialogComponent } from '../components/incoming-call-dialog/incoming-call-dialog.component';
 import { RingtoneService } from '../core/services/ringtone.service';
 import { CallService } from '../services/call.service';
-import { CallPreviewChoice } from '../models/call.model';
+import { CallInviteEvent, CallPreviewChoice } from '../models/call.model';
+import { isGeneratedGroupName } from '../utils/group-name.util';
 
 export type SideTab = 'channels' | 'notifications' | 'calendar';
 
@@ -50,7 +52,7 @@ export type SideTab = 'channels' | 'notifications' | 'calendar';
   selector: 'app-shell-layout',
   standalone: true,
   imports: [DatePipe, RouterOutlet, CreateChannelDialogComponent, ConfirmDialogComponent, SettingsDialogComponent, AvatarMenuComponent, GroupDmDialogComponent, ToastHostComponent,
-    ImageViewerComponent, ConnectionBannerComponent, CalendarSidePanelComponent, NgClass, IncomingCallDialogComponent, UserAvatarComponent],
+    ImageViewerComponent, ConnectionBannerComponent, CalendarSidePanelComponent, NgClass, IncomingCallDialogComponent, UserAvatarComponent, MeetingToastComponent],
   templateUrl: './shell-layout.component.html',
   styleUrl: './shell-layout.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -88,10 +90,10 @@ export class ShellLayoutComponent implements OnInit {
       }
     });
 
-    // Browser tab badge — reflect total unread in the document title (e.g. "(3) NHub").
+    // Browser tab badge — reflect total unread in the document title (e.g. "(3) Epoch Team").
     effect(() => {
       const n = this.totalUnread();
-      this.document.title = n > 0 ? `(${n > 99 ? '99+' : n}) NHub` : 'NHub';
+      this.document.title = n > 0 ? `(${n > 99 ? '99+' : n}) Epoch Team` : 'Epoch Team';
     });
 
     // Clear the unread badge whenever a channel is opened (covers deep-links + sidebar clicks).
@@ -195,6 +197,29 @@ export class ShellLayoutComponent implements OnInit {
   }
   protected readonly loadingChannels   = signal(true);
   protected readonly loadingNotifs     = signal(false);
+
+  /** The meeting reminder currently shown as a card, or null. The newest one wins. */
+  protected readonly meetingReminder = signal<NotificationDto | null>(null);
+
+  /**
+   * Opens the meeting's channel and starts its call, then clears the card.
+   * @param n The reminder that was acted on.
+   */
+  protected joinFromReminder(n: NotificationDto): void {
+    this.meetingReminder.set(null);
+    if (!n.channelId) return;
+    this.channelSvc.requestCall(n.channelId);
+    void this.router.navigate(['/', this.orgAlias(), 'channels']);
+  }
+
+  /**
+   * Hides the reminder card. The notification itself stays in the bell — dismissing the card
+   * is not the same as having dealt with the meeting.
+   * @param id The reminder's id.
+   */
+  protected dismissReminder(id: string): void {
+    if (this.meetingReminder()?.id === id) this.meetingReminder.set(null);
+  }
 
   // ── Search ───────────────────────────────────────────────────────────────
   protected readonly searchQuery = signal('');
@@ -373,6 +398,10 @@ export class ShellLayoutComponent implements OnInit {
    * @param ch DM channel.
    */
   protected dmName(ch: ChannelDto): string {
+    // A group the user has named keeps that name. Until then the stored name is the server's
+    // "gdm-{hash}" placeholder, which is an id rather than something to show.
+    if (ch.type === ChannelType.GroupDm && !isGeneratedGroupName(ch.name)) return ch.name;
+
     // Group DM: name it from its members (everyone but me), e.g. "An, Bình, +2".
     if (ch.type === ChannelType.GroupDm && ch.groupMemberIds?.length) {
       const me = this.auth.currentUser()?.id;
@@ -980,6 +1009,62 @@ export class ShellLayoutComponent implements OnInit {
     void this.calls.join(id, title, 'direct', choice);
   }
 
+  /**
+   * A call invite from somebody else, or null.
+   *
+   * Separate from {@link incomingCallChannelId} because the two differ in a way that matters:
+   * a ringing call comes from a channel this user already belongs to, while an invite may be
+   * to a meeting they are not in yet — accepting has to join the channel first.
+   */
+  protected readonly callInvite = signal<CallInviteEvent | null>(null);
+
+  /** The inviter's display name, once the directory has answered. */
+  protected readonly inviterName = computed(() =>
+    this.workspaceMembers().find(m => m.id === this.callInvite()?.byUserId)?.name ?? 'Someone');
+
+  /**
+   * Accepts an invite: joins the channel, then its call.
+   *
+   * Joining first is what turns an invitee into a member — the call token endpoint re-checks
+   * membership, so without it the join would be refused.
+   */
+  protected acceptInvite(): void {
+    const invite = this.callInvite();
+    this.callInvite.set(null);
+    this.ringtone.stop();
+    if (!invite) return;
+
+    this.channelSvc.join(invite.channelId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => this.joinInvitedCall(invite),
+        // Already a member: the join is a no-op refusal, and the call is still joinable.
+        error: () => this.joinInvitedCall(invite),
+      });
+  }
+
+  /** Declines an invite. Nothing is sent back: an invite is not a ringing phone. */
+  protected declineInvite(): void {
+    this.callInvite.set(null);
+    this.ringtone.stop();
+  }
+
+  /** Opens the call the invite pointed at, with the devices this user settled on last time. */
+  private joinInvitedCall(invite: CallInviteEvent): void {
+    this.channelSvc.selectChannel(invite.channelId);
+    void this.router.navigate(['/', this.orgAlias(), 'channels']);
+
+    const prefs = this.storage.get<{ microphoneId?: string; speakerId?: string; micMuted?: boolean }>(
+      'hub_call_devices') ?? {};
+    void this.calls.join(invite.channelId, invite.eventTitle ?? 'Meeting', 'meeting', {
+      microphoneId: prefs.microphoneId ?? '',
+      speakerId:    prefs.speakerId ?? '',
+      cameraId:     '',
+      micMuted:     prefs.micMuted ?? false,
+      cameraOff:    true,
+    });
+  }
+
   /** Declines, so the caller stops waiting rather than timing out. */
   protected declineCall(): void {
     const id = this.incomingCallChannelId();
@@ -1016,6 +1101,15 @@ export class ShellLayoutComponent implements OnInit {
       .subscribe(e => {
         if (this.incomingCallChannelId() === e.channelId) this.dismissIncomingCall();
       });
+
+    this.realtime.callInviteReceived$
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(e => {
+        // Already in that call, or busy in another: an invite is not worth interrupting for.
+        if (this.calls.inCall() || this.incomingCallChannelId()) return;
+        this.callInvite.set(e);
+        this.ringtone.start();
+      });
   }
 
   private subscribeRealtimeEvents(): void {
@@ -1051,9 +1145,16 @@ export class ShellLayoutComponent implements OnInit {
         // notification must not surface at all (no badge, no panel entry). Mention & DM survive the
         // toggle; System never does while muted.
         const n = e.notification;
-        const isMentionLike = n.type === NotificationType.Mention || n.type === NotificationType.DirectMessage;
-        if (!this.settings.shouldSurfaceNotification(isMentionLike)) return;
+        // The mute rule — including the meeting-reminder exemption — lives in the service.
+        if (!this.settings.shouldSurfaceNotification(n.type)) return;
+
         this.notification.onRealtimeReceived(n);
+
+        const isReminder = n.type === NotificationType.EventReminder;
+
+        // The card in front of the person, because the bell is easy to miss and a reminder
+        // read after the meeting started is no reminder at all.
+        if (isReminder) this.meetingReminder.set(n);
       });
 
     // Sidebar typing indicators — track other users typing per channel (auto-expire).

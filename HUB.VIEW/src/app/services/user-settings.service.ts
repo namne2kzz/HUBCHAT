@@ -1,5 +1,6 @@
 import { computed, effect, inject, Injectable, signal } from '@angular/core';
 import { RealtimeService } from './realtime.service';
+import { NotificationType } from '../models/notification.model';
 import {
   DEFAULT_DISPLAY_PREFS, DisplayPrefs, MuteDuration, NotificationLevel, NotificationPrefs, QuietHours,
   STATUS_CODE, UserStatus,
@@ -65,13 +66,22 @@ export class UserSettingsService {
 
   /**
    * Whether a just-arrived notification should surface live (slide into the panel, bump the badge, beep).
-   * Same rule as {@link shouldNotify}: muted silences everything unless "only when mentioned" is on and
-   * this is a mention/DM. A muted-and-not-mention notification is dropped from the live surface entirely —
-   * so turning the toggle off truly silences, not "still shows in the list".
-   * @param isMentionLike True for Mention / DirectMessage notifications (the kinds a mention toggle keeps).
+   *
+   * Muted silences everything unless "only when mentioned" is on and this is a mention/DM — a
+   * muted-and-not-mention notification is dropped from the live surface entirely, so turning
+   * the toggle off truly silences rather than "still shows in the list".
+   *
+   * A meeting reminder is the one exception. Muting means "stop interrupting me with
+   * messages", not "let me miss my meetings": the reminder is something the person scheduled
+   * for themselves, and it is worth nothing once the meeting has started.
+   * @param type The notification's kind.
    * @returns Whether to surface it.
    */
-  shouldSurfaceNotification(isMentionLike: boolean): boolean {
+  shouldSurfaceNotification(type: NotificationType): boolean {
+    if (type === NotificationType.EventReminder) return true;
+
+    const isMentionLike =
+      type === NotificationType.Mention || type === NotificationType.DirectMessage;
     return this.shouldNotify(isMentionLike);
   }
 

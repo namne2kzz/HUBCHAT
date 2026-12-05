@@ -1,10 +1,10 @@
 <div align="center">
 
-# 💬 NHub
+# 💬 Epoch Team
 
 ### Real-time chat & collaboration, built as microservices
 
-**Slack-grade messaging for [NFlow](../DASHBOARD)** — channels, threads, reactions, presence and file sharing,
+**Slack-grade messaging for [Epoch Space](../DASHBOARD)** — channels, threads, reactions, presence and file sharing,
 delivered by independent .NET services over RabbitMQ, SignalR and a single YARP gateway.
 
 [![.NET](https://img.shields.io/badge/.NET-10-512BD4?logo=dotnet&logoColor=white)](https://dotnet.microsoft.com/)
@@ -18,21 +18,21 @@ delivered by independent .NET services over RabbitMQ, SignalR and a single YARP 
 </div>
 
 > [!NOTE]
-> Formerly *Nexus HUB* — the repository, solution and service projects keep the `HUB` name.
-> **NHub is an optional extension:** NFlow runs on its own; NHub needs a running NFlow instance for
+> Formerly *Epoch HUB* — the repository, solution and service projects keep the `HUB` name.
+> **Epoch Team is an optional extension:** Epoch Space runs on its own; Epoch Team needs a running Epoch Space instance for
 > authentication and user data.
 
 ---
 
 ## 📑 Table of Contents
 
-- [Why NHub](#-why-nhub)
+- [Why Epoch Team](#-why-epoch-team)
 - [Chat features](#-chat-features)
 - [Architecture](#-architecture)
 - [Services](#-services)
 - [Tech stack](#-tech-stack)
 - [Quick start](#-quick-start)
-- [Integration with NFlow](#-integration-with-nflow)
+- [Integration with Epoch Space](#-integration-with-epoch-space)
 - [Configuration](#-configuration)
 - [Project structure](#-project-structure)
 - [Local development](#-local-development)
@@ -43,9 +43,9 @@ delivered by independent .NET services over RabbitMQ, SignalR and a single YARP 
 
 ---
 
-## ✨ Why NHub
+## ✨ Why Epoch Team
 
-NHub is a study in **production-grade distributed messaging** — not a monolith with a chat table, but a
+Epoch Team is a study in **production-grade distributed messaging** — not a monolith with a chat table, but a
 fleet of services that stay correct under concurrency, reconnection and partial failure.
 
 - 🧩 **Microservices, done properly** — database-per-service, Clean Architecture + DDD + CQRS in each.
@@ -99,7 +99,7 @@ chat flows — they publish events and react.
          ▼                 ▼               ▼               ▼                  ▼
    ┌───────────┐    ┌─────────────┐  ┌───────────┐   ┌─────────────┐   ┌───────────────────┐
    │ HUB.Chat  │    │HUB.Realtime │  │HUB.Media  │   │HUB.Notif.   │   │HUB.DashboardGateway│
-   │ channels  │    │ SignalR hub │  │ MinIO     │   │ inbox/email │   │ NFlow /internal    │
+   │ channels  │    │ SignalR hub │  │ MinIO     │   │ inbox/email │   │ Epoch Space /internal    │
    │ messages  │    │ presence    │  │ presigned │   │             │   │ + Redis cache      │
    └─────┬─────┘    └──────┬──────┘  └─────┬─────┘   └──────┬──────┘   └─────────┬──────────┘
          │ outbox          │ backplane     │               │                    │
@@ -111,7 +111,7 @@ chat flows — they publish events and react.
                                            ▲
                                            │  shared JWT secret + service tokens
                                    ┌───────┴────────┐
-                                   │     NFlow      │   identity · users · work items
+                                   │     Epoch Space      │   identity · users · work items
                                    │  (DASHBOARD)   │
                                    └────────────────┘
 ```
@@ -128,7 +128,7 @@ publish is impossible: they share the transaction.
 | Service | Responsibility |
 |---|---|
 | **`HUB.Gateway`** | YARP entry point — JWT validation, routing, rate limiting, WebSocket passthrough |
-| **`HUB.DashboardGateway`** | Pulls member/user data from NFlow `/internal/v1/*`, cached in Redis |
+| **`HUB.DashboardGateway`** | Pulls member/user data from Epoch Space `/internal/v1/*`, cached in Redis |
 | **`HUB.Chat`** | Channels, messages, threads, reactions, pins, attachments — keyset pagination, outbox |
 | **`HUB.Realtime`** | SignalR hub, Redis backplane, presence, custom status, realtime fan-out consumers |
 | **`HUB.Notification`** | Notification inbox + email delivery (mention/DM) |
@@ -155,8 +155,8 @@ publish is impossible: they share the transaction.
 ## ⚡ Quick start
 
 > [!IMPORTANT]
-> `JWT_SECRET` and `INTERNAL_API_TOKEN` **must match** the values in `DASHBOARD/.env`, and NFlow must be
-> running — NHub trusts its tokens and pulls user data from it.
+> `JWT_SECRET` and `INTERNAL_API_TOKEN` **must match** the values in `DASHBOARD/.env`, and Epoch Space must be
+> running — Epoch Team trusts its tokens and pulls user data from it.
 
 ```bash
 # 1. Copy and fill environment variables
@@ -180,15 +180,15 @@ docker compose --env-file .env up -d --build
 
 ---
 
-## 🔗 Integration with NFlow
+## 🔗 Integration with Epoch Space
 
-NHub uses NFlow as its identity provider through a **shared HMAC-SHA256 JWT secret** — every token NFlow
-issues is accepted by NHub's gateway with no extra round-trip. Two service tokens guard the internal APIs:
+Epoch Team uses Epoch Space as its identity provider through a **shared HMAC-SHA256 JWT secret** — every token Epoch Space
+issues is accepted by Epoch Team's gateway with no extra round-trip. Two service tokens guard the internal APIs:
 
 | Token | Direction | Env variable |
 |---|---|---|
-| Internal API token | NHub → NFlow | `INTERNAL_API_TOKEN` |
-| NHub Chat token | NFlow → NHub | `HUB_CHAT_INTERNAL_TOKEN` |
+| Internal API token | Epoch Team → Epoch Space | `INTERNAL_API_TOKEN` |
+| Epoch Team Chat token | Epoch Space → Epoch Team | `HUB_CHAT_INTERNAL_TOKEN` |
 
 Both must be identical on each side — set them in **both** `DASHBOARD/.env` and `HUB/.env`.
 
@@ -201,9 +201,9 @@ See `.env.example` for the full list. Key variables:
 | Variable | Description |
 |---|---|
 | `JWT_SECRET` | Shared JWT signing secret — **must match** `DASHBOARD/.env` |
-| `JWT_ISSUER` / `JWT_AUDIENCE` | Must match NFlow's JWT configuration |
-| `INTERNAL_API_TOKEN` | Token for NHub → NFlow service calls |
-| `HUB_CHAT_INTERNAL_TOKEN` | Token for NFlow → NHub service calls |
+| `JWT_ISSUER` / `JWT_AUDIENCE` | Must match Epoch Space's JWT configuration |
+| `INTERNAL_API_TOKEN` | Token for Epoch Team → Epoch Space service calls |
+| `HUB_CHAT_INTERNAL_TOKEN` | Token for Epoch Space → Epoch Team service calls |
 | `POSTGRES_USER` / `POSTGRES_PASSWORD` | PostgreSQL credentials |
 | `RABBITMQ_USER` / `RABBITMQ_PASSWORD` | RabbitMQ credentials |
 | `MINIO_ROOT_USER` / `MINIO_ROOT_PASSWORD` | MinIO credentials |
@@ -223,7 +223,7 @@ src/
 │   └── HUB.Shared.Observability         # OpenTelemetry, health checks
 └── Services/
     ├── Chat/                            # Channels, messages, threads, reactions, pins, attachments
-    ├── DashboardGateway/                # NFlow internal API proxy + Redis cache
+    ├── DashboardGateway/                # Epoch Space internal API proxy + Redis cache
     ├── Media/                           # MinIO file storage
     ├── Notification/                    # Notification inbox + email
     └── Realtime/                        # SignalR hub + presence + fan-out consumers

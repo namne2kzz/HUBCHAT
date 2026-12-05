@@ -8,8 +8,8 @@ describe('work-item-link util', () => {
   const DASH = 'https://dash.example.com';
 
   it('extracts the key from a board URL', () => {
-    const body = `See ${DASH}/NFLOW/boards/NFLOW-142 for details`;
-    expect(extractWorkItemKeys(body, DASH)).toEqual(['NFLOW-142']);
+    const body = `See ${DASH}/EPOCHSPACE/boards/EPOCHSPACE-142 for details`;
+    expect(extractWorkItemKeys(body, DASH)).toEqual(['EPOCHSPACE-142']);
   });
 
   it('uppercases the key and de-duplicates repeats', () => {
@@ -28,7 +28,7 @@ describe('work-item-link util', () => {
   });
 
   it('ignores non-work-item links and other hosts', () => {
-    expect(extractWorkItemKeys(`${DASH}/NFLOW/overview`, DASH)).toEqual([]);
+    expect(extractWorkItemKeys(`${DASH}/EPOCHSPACE/overview`, DASH)).toEqual([]);
     expect(extractWorkItemKeys('https://other.com/x/boards/NF-9', DASH)).toEqual([]);
     expect(extractWorkItemKeys('just text', DASH)).toEqual([]);
   });
@@ -38,6 +38,6 @@ describe('work-item-link util', () => {
   });
 
   it('builds the deep link back to DASHBOARD', () => {
-    expect(workItemUrl(DASH + '/', 'NFLOW', 'NFLOW-142')).toBe(`${DASH}/NFLOW/boards/NFLOW-142`);
+    expect(workItemUrl(DASH + '/', 'EPOCHSPACE', 'EPOCHSPACE-142')).toBe(`${DASH}/EPOCHSPACE/boards/EPOCHSPACE-142`);
   });
 });

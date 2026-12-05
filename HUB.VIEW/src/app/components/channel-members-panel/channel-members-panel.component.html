@@ -26,9 +26,12 @@
         <div class="member-row">
           <!-- Avatar + presence dot -->
           <div class="member-avatar-wrap">
-            <div class="avatar {{ avatarClass(row) }}" style="width:32px;height:32px;font-size:12px">
-              {{ initials(row) }}
-            </div>
+            <!-- The shared avatar, so an uploaded picture shows here too: this row used to
+                 print an initial and ignored avatarUrl entirely. -->
+            <app-user-avatar class="avatar" style="width:32px;height:32px;font-size:12px"
+                             [name]="row.profile?.name ?? ''"
+                             [avatarUrl]="row.profile?.avatarUrl ?? null"
+                             [avatarClass]="avatarClass(row)" />
             <span
               class="presence-dot"
               [class.presence-online]="presence.getStatus(row.dto.userId) === 'Online'"

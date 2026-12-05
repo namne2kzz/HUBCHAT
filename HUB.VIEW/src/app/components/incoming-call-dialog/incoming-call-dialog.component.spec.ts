@@ -26,6 +26,17 @@ describe('IncomingCallDialogComponent', () => {
     expect(avatar?.textContent?.trim()).toBe('D');
   });
 
+  it('shows the caller’s picture when they have one', () => {
+    // This used to print an initial and had no way to accept a picture at all, so a caller
+    // with an avatar still rang as a coloured letter.
+    fixture.componentRef.setInput('avatarUrl', 'https://example.test/dev.png');
+    fixture.detectChanges();
+
+    const img = (fixture.nativeElement as HTMLElement).querySelector<HTMLImageElement>('.ic-avatar img');
+    expect(img).not.toBeNull();
+    expect(img!.getAttribute('src')).toBe('https://example.test/dev.png');
+  });
+
   it('emits accepted when the green button is pressed', () => {
     let accepted = 0;
     fixture.componentInstance.accepted.subscribe(() => accepted++);

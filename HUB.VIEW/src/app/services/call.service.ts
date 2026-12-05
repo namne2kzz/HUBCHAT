@@ -6,12 +6,13 @@ import { firstValueFrom } from 'rxjs';
 // everyone who never places a call.
 import type {
   ConnectionState, DisconnectReason, LocalTrackPublication,
-  Participant, RemoteParticipant, Room, Track,
+  Participant, RemoteParticipant, RemoteTrackPublication, Room, Track,
 } from 'livekit-client';
 import type { ConnectionQuality as LkConnectionQuality } from 'livekit-client';
 import { ConfigService } from '../core/services/config.service';
 import { RealtimeService } from './realtime.service';
 import { DirectoryService } from './directory.service';
+import { ChannelService } from './channel.service';
 import {
   CallKind, CallParticipant, CallPreviewChoice, CallRoom, CallState,
 } from '../models/call.model';
@@ -43,6 +44,7 @@ export class CallService {
   private readonly config   = inject(ConfigService);
   private readonly realtime = inject(RealtimeService);
   private readonly directory = inject(DirectoryService);
+  private readonly channels  = inject(ChannelService);
 
   /** Avatar colour and picture per user id, filled from the directory as people join. */
   private readonly faces = signal<Record<string, { avatarClass: string; avatarUrl: string | null }>>({});
@@ -64,6 +66,27 @@ export class CallService {
 
   /** True when the local user has muted themselves. */
   readonly micMuted = computed(() => !(this.participants().find(p => p.isLocal)?.micOn ?? true));
+  /** True while the local user is sharing their screen. */
+  readonly screenSharing = computed(() => this.participants().find(p => p.isLocal)?.screenSharing ?? false);
+
+  /**
+   * Identities with a hand up.
+   *
+   * Carried over LiveKit's data channel rather than the server: a raised hand only means
+   * anything to the people in the room, and it should disappear with the call rather than
+   * outlive it. The cost is that it is not restored on reconnect, which is the right trade
+   * for something this transient.
+   */
+  private readonly raisedHands = signal<ReadonlySet<string>>(new Set());
+
+  /** Channel owner's user id — the host, who may mute others. Null until the call is joined. */
+  private readonly hostId = signal<string | null>(null);
+
+  /** True while the local user has their hand up. */
+  readonly handRaised = computed(() => this.participants().find(p => p.isLocal)?.handRaised ?? false);
+
+  /** True when the local user is the host, and so may mute other people. */
+  readonly isHost = computed(() => this.participants().find(p => p.isLocal)?.isHost ?? false);
   /** True once a connection is being established or held. */
   readonly inCall = computed(() => this.state() === 'connected' || this.state() === 'connecting');
 
@@ -103,6 +126,10 @@ export class CallService {
     }
 
     this.room.set({ id: grant.room, kind, channelId, title });
+
+    // Whoever created the channel hosts its call. Read once at join: membership can change
+    // during a call, but who owns it does not.
+    this.hostId.set(this.channels.findById(channelId)?.createdBy ?? null);
 
     const lk = await import('livekit-client');
     const room = new lk.Room({
@@ -150,6 +177,57 @@ export class CallService {
     if (channelId) await this.realtime.endCall(channelId).catch(() => { /* already gone */ });
   }
 
+  /**
+   * Raises or lowers the local hand, telling everyone in the room.
+   *
+   * The local state is set straight away rather than waiting for the echo: LiveKit does not
+   * deliver a sender its own data messages, so the raiser would otherwise see nothing happen.
+   * @returns Resolves once the signal has been published.
+   */
+  async toggleHand(): Promise<void> {
+    const room = this.lkRoom;
+    const me = room?.localParticipant.identity;
+    if (!room || !me) return;
+
+    const up = !this.raisedHands().has(me);
+    this.setHand(me, up);
+    await this.publishSignal({ kind: 'hand', up });
+    this.sync();
+  }
+
+  /**
+   * Asks one person to mute themselves. Host only.
+   *
+   * The SFU cannot mute somebody else's track on their behalf from a client, so this is a
+   * request their own client honours — the same way every meeting app does it. Someone who
+   * ignored it could unmute again, which is why this is "mute", not "silence".
+   * @param userId Who to mute.
+   * @returns Resolves once the request has been published.
+   */
+  async muteParticipant(userId: string): Promise<void> {
+    if (!this.isHost()) return;
+    await this.publishSignal({ kind: 'mute', target: userId });
+  }
+
+  /** Sends one control message to everyone in the room. */
+  private async publishSignal(payload: CallSignal): Promise<void> {
+    const room = this.lkRoom;
+    if (!room) return;
+    const bytes = new TextEncoder().encode(JSON.stringify(payload));
+    // Reliable: a dropped hand-raise would leave the hand up on other screens for good.
+    await room.localParticipant.publishData(bytes, { reliable: true })
+      .catch(() => { /* the room went away mid-signal */ });
+  }
+
+  /** Records one person's hand state. */
+  private setHand(identity: string, up: boolean): void {
+    this.raisedHands.update(prev => {
+      const next = new Set(prev);
+      if (up) next.add(identity); else next.delete(identity);
+      return next;
+    });
+  }
+
   /** Toggles the local microphone. @returns Resolves once the change is published. */
   async toggleMic(): Promise<void> {
     const lp = this.lkRoom?.localParticipant;
@@ -175,6 +253,32 @@ export class CallService {
       this.error.set(null);
     } catch {
       if (turningOn) this.error.set('Could not start your camera. Check it is not in use by another app.');
+    }
+    this.sync();
+  }
+
+  /**
+   * Starts or stops sharing the screen.
+   *
+   * The browser's own picker decides what is shared, and cancelling it is an ordinary choice
+   * rather than a failure — the call carries on either way.
+   * @returns Resolves once the change is published, or after a refusal has been recorded.
+   */
+  async toggleScreenShare(): Promise<void> {
+    const lp = this.lkRoom?.localParticipant;
+    if (!lp) return;
+
+    const turningOn = !lp.isScreenShareEnabled;
+    try {
+      // audio: true offers to share tab sound too; the browser only honours it where supported.
+      await lp.setScreenShareEnabled(turningOn, { audio: true });
+      this.error.set(null);
+    } catch (err) {
+      // Dismissing the picker raises NotAllowedError, which is a decision, not a problem.
+      const name = (err as { name?: string })?.name;
+      if (turningOn && name !== 'NotAllowedError') {
+        this.error.set('Could not share your screen.');
+      }
     }
     this.sync();
   }
@@ -221,7 +325,46 @@ export class CallService {
         this.sync();
       })
       .on(RoomEvent.LocalTrackUnpublished, (pub: LocalTrackPublication) => {
-        if (pub.kind === LkTrack.Kind.Video) this.dropVideo(room.localParticipant.identity);
+        if (pub.track && pub.kind === LkTrack.Kind.Video) {
+          this.dropVideo(room.localParticipant.identity, pub.track);
+        }
+        this.sync();
+      })
+      // Last one wins: only one screen is on the stage at a time, so somebody else starting to
+      // share stops ours. TrackPublished fires as soon as the publication is announced, before
+      // we subscribe to it, which is the earliest point we can stand down.
+      .on(RoomEvent.TrackPublished, (pub: RemoteTrackPublication) => {
+        if (pub.source === LkTrack.Source.ScreenShare && room.localParticipant.isScreenShareEnabled) {
+          void room.localParticipant.setScreenShareEnabled(false)
+            .catch(() => { /* already stopped */ });
+          this.error.set('Someone else started sharing, so your screen share stopped.');
+        }
+        this.sync();
+      })
+      .on(RoomEvent.DataReceived, (payload: Uint8Array, participant?: RemoteParticipant) => {
+        const signal = parseSignal(payload);
+        if (!signal || !participant) return;
+
+        if (signal.kind === 'hand') {
+          this.setHand(participant.identity, signal.up);
+          this.sync();
+          return;
+        }
+
+        // Only the host may ask, and only our own client can act on it: muting someone else's
+        // track from here is not something the SFU allows a participant to do.
+        if (signal.target === room.localParticipant.identity && participant.identity === this.hostId()) {
+          void room.localParticipant.setMicrophoneEnabled(false)
+            .then(() => {
+              this.error.set('The host muted you.');
+              this.sync();
+            })
+            .catch(() => { /* already muted */ });
+        }
+      })
+      .on(RoomEvent.ParticipantDisconnected, (participant: RemoteParticipant) => {
+        // A hand belongs to someone in the room; leaving puts it down.
+        this.setHand(participant.identity, false);
         this.sync();
       })
       .on(RoomEvent.ActiveSpeakersChanged, resync)
@@ -235,7 +378,7 @@ export class CallService {
       })
       .on(RoomEvent.TrackUnsubscribed, (track: Track, _pub, participant: RemoteParticipant) => {
         track.detach().forEach(el => el.remove());
-        if (track.kind === LkTrack.Kind.Video) this.dropVideo(participant.identity);
+        if (track.kind === LkTrack.Kind.Video) this.dropVideo(participant.identity, track);
         this.sync();
       })
       .on(RoomEvent.ConnectionStateChanged, (s: ConnectionState) => {
@@ -248,16 +391,21 @@ export class CallService {
       });
   }
 
-  /** Records a participant's camera track so their tile can attach it. */
+  /**
+   * Records a participant's video track so their tile can attach it.
+   *
+   * Keyed by source as well as identity: one person can publish a camera and a screen at the
+   * same time, and keying on identity alone made the second publish overwrite the first.
+   */
   private putVideo(identity: string, track: Track): void {
-    this.videoTracks.update(v => ({ ...v, [identity]: track }));
+    this.videoTracks.update(v => ({ ...v, [videoKey(identity, track)]: track }));
   }
 
-  /** Forgets a participant's camera track, so the tile falls back to the avatar. */
-  private dropVideo(identity: string): void {
+  /** Forgets one of a participant's video tracks, so that tile falls back to the avatar. */
+  private dropVideo(identity: string, track: Track): void {
     this.videoTracks.update(v => {
       const next = { ...v };
-      delete next[identity];
+      delete next[videoKey(identity, track)];
       return next;
     });
   }
@@ -280,6 +428,8 @@ export class CallService {
       speaking: speaking.has(p.identity),
       audioLevel: p.audioLevel,
       quality: mapQuality(p.connectionQuality),
+      handRaised: this.raisedHands().has(p.identity),
+      isHost: p.identity === this.hostId(),
     });
 
     this.loadFaces([room.localParticipant.identity,
@@ -342,6 +492,8 @@ export class CallService {
     // Leftover audio elements play nothing and accumulate across calls.
     while (this.audioHost?.firstChild) this.audioHost.removeChild(this.audioHost.firstChild);
     this.videoTracks.set({});
+    this.raisedHands.set(new Set());
+    this.hostId.set(null);
     this.participants.set([]);
     this.room.set(null);
     this.minimised.set(false);
@@ -363,6 +515,48 @@ function mapQuality(q: LkConnectionQuality): CallParticipant['quality'] {
     case 'lost':      return 'lost';
     default:          return 'unknown';
   }
+}
+
+/** Control messages exchanged over the room's data channel. */
+type CallSignal =
+  | { kind: 'hand'; up: boolean }
+  | { kind: 'mute'; target: string };
+
+/**
+ * Reads one data-channel message.
+ *
+ * Anything in the room can publish bytes, so this validates the shape rather than trusting it:
+ * a malformed or unknown payload is ignored instead of throwing inside an event handler.
+ * @param payload Raw bytes from the data channel.
+ * @returns The signal, or null when it is not one we act on.
+ */
+function parseSignal(payload: Uint8Array): CallSignal | null {
+  try {
+    const raw: unknown = JSON.parse(new TextDecoder().decode(payload));
+    if (typeof raw !== 'object' || raw === null) return null;
+
+    const sig = raw as Partial<CallSignal> & { kind?: string };
+    if (sig.kind === 'hand' && typeof (sig as { up?: unknown }).up === 'boolean') {
+      return { kind: 'hand', up: (sig as { up: boolean }).up };
+    }
+    if (sig.kind === 'mute' && typeof (sig as { target?: unknown }).target === 'string') {
+      return { kind: 'mute', target: (sig as { target: string }).target };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Key for one video track: a participant can publish a camera and a screen at once, so the
+ * identity alone does not identify the track.
+ * @param identity Participant identity.
+ * @param track The published video track.
+ * @returns Key of the form `identity|source`.
+ */
+export function videoKey(identity: string, track: Track): string {
+  return `${identity}|${track.source}`;
 }
 
 /** Last-resort colour when the directory has not answered yet. Stable per user id. */

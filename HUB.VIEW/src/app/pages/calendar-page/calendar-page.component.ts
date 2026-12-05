@@ -9,6 +9,8 @@ import { Router } from '@angular/router';
 import { CalendarService } from '../../services/calendar.service';
 import { ChannelService } from '../../services/channel.service';
 import { DirectoryService } from '../../services/directory.service';
+import { AuthService } from '../../services/auth.service';
+import { DirectoryUser } from '../../models/directory.model';
 import { DisplayTimezoneService } from '../../services/display-timezone.service';
 import { StorageService } from '../../core/services/storage.service';
 import { ToastService } from '../../core/services/toast.service';
@@ -28,6 +30,14 @@ import {
  * {@link EventDialogComponent}. Reminders go out through the notification pipeline, so this page
  * only manages the events themselves.
  */
+
+/**
+ * How long after a meeting ends its Join button stays. Long enough to rejoin a call that ran
+ * over or that people drifted back to, short enough that yesterday's entries stop offering a
+ * room nobody is in.
+ */
+const JOIN_WINDOW_MS = 6 * 60 * 60 * 1000;
+
 @Component({
   selector: 'app-calendar-page',
   standalone: true,
@@ -44,6 +54,19 @@ export class CalendarPageComponent implements OnInit {
   private readonly toast      = inject(ToastService);
   private readonly channelSvc = inject(ChannelService);
   private readonly router     = inject(Router);
+  private readonly auth       = inject(AuthService);
+
+  /** People who can be invited to a meeting created from this page. */
+  protected readonly candidates = signal<DirectoryUser[]>([]);
+
+  /**
+   * Clock the Join window is measured against.
+   *
+   * A signal rather than a direct Date.now() so the button disappears on its own: the preview
+   * can sit open past the cut-off, and a plain call would keep returning the time the popover
+   * was rendered. Ticks once a minute, which is fine for a six-hour window.
+   */
+  private readonly now = signal(Date.now());
 
   /** The viewer's display timezone, shown beside the range so times are never ambiguous. */
   protected readonly tz = inject(DisplayTimezoneService);
@@ -174,6 +197,10 @@ export class CalendarPageComponent implements OnInit {
   ngOnInit(): void {
     this.tz.load();
     this.resolveWorkspace();
+
+    // Keeps the Join window honest while the page stays open overnight.
+    const tick = setInterval(() => this.now.set(Date.now()), 60_000);
+    this.destroyRef.onDestroy(() => clearInterval(tick));
   }
 
   /** Switches between the month, week and day grids, keeping the anchor date. @param view Target view. */
@@ -255,11 +282,45 @@ export class CalendarPageComponent implements OnInit {
    * Opens the channel an event belongs to, so a meeting leads straight to its conversation.
    * @param e The event; does nothing when it is a personal event.
    */
+  /**
+   * Joins the meeting an event belongs to: opens its channel and asks it to start the call.
+   *
+   * An event with a channel is a meeting, and this is the shortest path from the calendar
+   * entry to the call itself.
+   * @param e The event; does nothing when it is a personal event.
+   */
+  /**
+   * Whether a meeting can still be joined: it has a channel, and it ended less than six hours
+   * ago. A meeting that is long over leaves a button that only ever opens an empty room, so it
+   * stops being offered rather than disappointing whoever presses it.
+   *
+   * Measured from the end, not the start, so a long meeting is joinable for its whole length.
+   * @param e The event.
+   * @returns True while the Join button should be shown.
+   */
+  protected canJoin(e: CalendarEventDto): boolean {
+    if (!e.channelId) return false;
+    const endedMsAgo = this.now() - new Date(e.endsAtUtc).getTime();
+    return endedMsAgo < JOIN_WINDOW_MS;
+  }
+
+  protected joinMeeting(e: CalendarEventDto): void {
+    if (!e.channelId) return;
+    this.preview.set(null);
+    this.channelSvc.requestCall(e.channelId);
+    this.goToChannels();
+  }
+
   protected openChat(e: CalendarEventDto): void {
     if (!e.channelId) return;
     this.preview.set(null);
     this.channelSvc.selectChannel(e.channelId);
     this.channelSvc.showChatPane();
+    this.goToChannels();
+  }
+
+  /** Navigates to the conversation view, keeping the org alias the URL carries. */
+  private goToChannels(): void {
     // The open channel is app state, not a route param — the URL only carries the org alias.
     const alias = this.router.url.split('/').filter(Boolean)[0] ?? '';
     void this.router.navigate(['/', alias, 'channels']);
@@ -480,6 +541,23 @@ export class CalendarPageComponent implements OnInit {
         const active = repos.find(r => r.repositoryId === cached) ?? repos[0];
         this.workspaceId.set(active.repositoryId);
         this.reload();
+        this.loadCandidates(active.repositoryId);
+      });
+  }
+
+  /**
+   * Loads the people who can be invited to a meeting, minus the current user.
+   *
+   * Failure is silent: the invite row simply does not appear, and a personal event — the
+   * common case on this page — is unaffected.
+   * @param workspaceId The active workspace.
+   */
+  private loadCandidates(workspaceId: string): void {
+    this.directory.listWorkspaceMembers(workspaceId)
+      .pipe(catchError(() => of([])), takeUntilDestroyed(this.destroyRef))
+      .subscribe(users => {
+        const me = this.auth.currentUser()?.id;
+        this.candidates.set(users.filter(u => u.id !== me));
       });
   }
 }

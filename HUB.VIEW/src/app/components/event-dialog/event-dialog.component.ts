@@ -3,7 +3,11 @@ import {
   output, signal, viewChild,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { switchMap } from 'rxjs';
 import { CalendarService } from '../../services/calendar.service';
+import { ChannelService } from '../../services/channel.service';
+import { DirectoryUser } from '../../models/directory.model';
+import { UserAvatarComponent } from '../user-avatar/user-avatar.component';
 import { ConfirmDialogService } from '../../services/confirm-dialog.service';
 import { DisplayTimezoneService } from '../../services/display-timezone.service';
 import {
@@ -25,13 +29,14 @@ const VALID_TIME = /^([01][0-9]|2[0-3]):[0-5][0-9]$/;
 @Component({
   selector: 'app-event-dialog',
   standalone: true,
-  imports: [FormsModule, AppDropdownComponent],
+  imports: [FormsModule, AppDropdownComponent, UserAvatarComponent],
   templateUrl: './event-dialog.component.html',
   styleUrl: './event-dialog.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class EventDialogComponent implements OnInit {
   private readonly calendar = inject(CalendarService);
+  private readonly channelSvc = inject(ChannelService);
   private readonly confirmDialog = inject(ConfirmDialogService);
 
   /** The viewer's display timezone, shown under the time fields so the span is never ambiguous. */
@@ -48,6 +53,43 @@ export class EventDialogComponent implements OnInit {
 
   /** Channel to attach a new event to; null makes it personal. */
   readonly channelId = input<string | null>(null);
+
+  /**
+   * People who can be invited, for an event created outside a channel.
+   *
+   * Empty hides the invite row entirely, which is what an event opened from inside a channel
+   * wants: that one already has its audience.
+   */
+  readonly candidates = input<DirectoryUser[]>([]);
+
+  /** People invited to a new event. Choosing anyone turns it into a group conversation. */
+  protected readonly invited = signal<DirectoryUser[]>([]);
+  /** Search text for the invite picker. */
+  protected readonly inviteQuery = signal('');
+
+  /** Candidates matching the search and not already chosen. */
+  protected readonly inviteMatches = computed(() => {
+    const chosen = new Set(this.invited().map(m => m.id));
+    const q = this.inviteQuery().toLowerCase().trim();
+    return this.candidates()
+      .filter(m => !chosen.has(m.id) && (!q || m.name.toLowerCase().includes(q)))
+      .slice(0, 6);
+  });
+
+  /** Whether the invite row is offered: only when creating, and only outside a channel. */
+  protected readonly canInvite = computed(() =>
+    !this.event() && !this.channelId() && this.candidates().length > 0);
+
+  /** Adds someone to the invite list. @param user The person to invite. */
+  protected invite(user: DirectoryUser): void {
+    this.invited.update(list => [...list, user]);
+    this.inviteQuery.set('');
+  }
+
+  /** Removes someone from the invite list. @param id The person's id. */
+  protected uninvite(id: string): void {
+    this.invited.update(list => list.filter(m => m.id !== id));
+  }
 
   /** Emits the created or updated event. */
   readonly saved = output<CalendarEventDto>();
@@ -287,9 +329,20 @@ export class EventDialogComponent implements OnInit {
     };
 
     const existing = this.event();
+    const invited = this.invited();
+
+    // Built inside the branch, not before it: calling create() to build an observable would
+    // fire the request even while editing, because these service methods are not cold.
     const request$ = existing
       ? this.calendar.update(existing.id, body)
-      : this.calendar.create({ ...body, workspaceId: this.workspaceId(), channelId: this.channelId() });
+      // Inviting people makes the event a meeting, and a meeting needs somewhere to meet: the
+      // group conversation is opened first, then the event is attached to it. That channel is
+      // also what the Join button later starts the call in.
+      : invited.length
+        ? this.channelSvc.openGroupDm(this.workspaceId(), invited.map(m => m.id)).pipe(
+            switchMap(channel => this.calendar.create(
+              { ...body, workspaceId: this.workspaceId(), channelId: channel.id })))
+        : this.calendar.create({ ...body, workspaceId: this.workspaceId(), channelId: this.channelId() });
 
     request$.subscribe({
       next: saved => { this.loading.set(false); this.saved.emit(saved); },

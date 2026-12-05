@@ -40,7 +40,9 @@
 
         <!-- Name — the first decision, so it is first and holds focus on open. -->
         <div class="field">
-          <label class="field-label" for="ch-name">Name</label>
+          <label class="field-label" for="ch-name">
+            Name <span class="field-required" aria-hidden="true">*</span>
+          </label>
           <div class="name-wrap">
             <span class="name-hash">#</span>
             <input
@@ -53,9 +55,9 @@
               [attr.maxlength]="MAX_NAME_LEN"
               class="field-input name-input"
               autocomplete="off"
-             
+              required
               [attr.aria-invalid]="duplicate() ? 'true' : null"
-              [attr.aria-describedby]="duplicate() ? 'ch-name-dupe' : 'ch-name-hint'"
+              [attr.aria-describedby]="duplicate() ? 'ch-name-dupe' : null"
               (keydown.enter)="next()"
             />
             <!-- Only near the limit: a count beside an empty field is a number without a question. -->
@@ -63,12 +65,11 @@
               <span class="name-count" [class.is-low]="remaining() <= 5" aria-hidden="true">{{ remaining() }}</span>
             }
           </div>
+          <!-- No format hint: the field already lowercases and hyphenates as you type, so the
+               rule explained itself. The duplicate warning stays — that one cannot be shown by
+               the input correcting itself. -->
           @if (duplicate()) {
             <p id="ch-name-dupe" class="field-error">A channel with this name already exists.</p>
-          } @else {
-            <p id="ch-name-hint" class="field-hint">
-              Lowercase letters and hyphens. For example: design-review
-            </p>
           }
         </div>
 
@@ -82,9 +83,9 @@
 
         <!-- Description -->
         <div class="field">
-          <label class="field-label" for="ch-topic">
-            Description <span class="field-optional">(optional)</span>
-          </label>
+          <!-- No "(optional)" tag: required fields carry the asterisk, so anything without one
+               is optional by contrast. Labelling both sides says the same thing twice. -->
+          <label class="field-label" for="ch-topic">Description</label>
           <input
             id="ch-topic"
             type="text"
@@ -129,8 +130,8 @@
         }
       </div>
 
-      <div class="dialog-footer dialog-footer-split">
-        <p class="step-progress">Next: add members (optional)</p>
+      <!-- The stepper at the top already says what comes next, so the footer only acts. -->
+      <div class="dialog-footer">
         <div class="footer-actions">
           <button (click)="closed.emit()" class="btn-secondary">Cancel</button>
           <button (click)="next()" class="btn-primary" [disabled]="!nameValid()">Next</button>
@@ -211,8 +212,9 @@
       <div class="dialog-footer dialog-footer-split">
         <button (click)="back()" class="btn-secondary" [disabled]="loading()">Back</button>
         <div class="footer-actions">
-          <!-- Skippable (note 3): the channel is the point, the people are a bonus. -->
-          <button (click)="submit()" class="btn-secondary" [disabled]="loading()">Skip</button>
+          <!-- No Skip button: it called the same submit() as Create, so it was a second label
+               for one action. Adding nobody is still allowed — the primary button says
+               "Create channel" until someone is picked, which is what skipping meant. -->
           <button (click)="submit()" class="btn-primary" [disabled]="loading()">
             @if (loading()) { <span class="spinner-sm"></span> }
             {{ selected().length ? 'Create & add (' + selected().length + ')' : 'Create channel' }}

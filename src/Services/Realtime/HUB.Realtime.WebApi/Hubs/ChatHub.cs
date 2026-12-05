@@ -159,6 +159,32 @@ public sealed class ChatHub(
         Clients.OthersInGroup(ChannelGroup(channelId)).SendAsync(
             "callDeclined", new { channelId, byUserId = CurrentUserId() });
 
+    /// <summary>Invites someone who is not in the channel to join the call happening in it.</summary>
+    /// <param name="channelId">Channel whose call the invitee is asked to join.</param>
+    /// <param name="inviteeUserId">Who to invite.</param>
+    /// <param name="eventTitle">What the meeting is called, for the prompt's wording.</param>
+    /// <remarks>
+    /// Addressed to the invitee's own connections rather than to a channel group: the whole
+    /// point is that they are not in the channel yet.
+    /// <para>
+    /// Membership of the inviter is checked here, so a forged invite cannot be sent on behalf
+    /// of a channel the caller has no part in. Accepting still goes through the ordinary
+    /// join + token endpoints, which re-check everything — this only decides who sees a prompt.
+    /// </para>
+    /// </remarks>
+    public async Task InviteToCall(Guid channelId, Guid inviteeUserId, string? eventTitle)
+    {
+        if (CurrentUserId() is not { } inviter) return;
+        if (!await channelAccess.CanJoinAsync(channelId, inviter, Context.ConnectionAborted)) return;
+
+        var connections = await presence.GetConnectionsAsync(inviteeUserId, Context.ConnectionAborted);
+        if (connections.Count == 0) return;
+
+        await Clients.Clients(connections).SendAsync(
+            "callInviteReceived",
+            new { channelId, byUserId = inviter, eventTitle });
+    }
+
     private Guid? CurrentUserId()
     {
         var raw = Context.User?.FindFirstValue("uid") ?? Context.User?.FindFirstValue(ClaimTypes.NameIdentifier);

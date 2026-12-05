@@ -36,7 +36,12 @@
 
         <!-- Avatar column: shown only on first message of a group -->
         @if (row.showHeader) {
-          <div class="bub-avatar">{{ authorInitial(row.msg.authorId) }}</div>
+          <!-- The shared avatar, not a hand-rolled initial: this used to print the first letter
+               and never read avatarUrl, so an uploaded picture showed in the sidebar but not here. -->
+          <app-user-avatar class="bub-avatar"
+                           [name]="authorName(row.msg.authorId)"
+                           [avatarUrl]="authorAvatarUrl(row.msg.authorId)"
+                           [avatarClass]="authorAvatarClass(row.msg.authorId)" />
         } @else {
           <div class="bub-avatar-gap"></div>
         }

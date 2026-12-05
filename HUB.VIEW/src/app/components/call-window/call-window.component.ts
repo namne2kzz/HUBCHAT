@@ -1,5 +1,5 @@
 import {
-  ChangeDetectionStrategy, Component, ElementRef, OnDestroy,
+  ChangeDetectionStrategy, Component, DestroyRef, ElementRef, OnDestroy,
   computed, effect, inject, signal, viewChild,
 } from '@angular/core';
 import { CallService } from '../../services/call.service';
@@ -9,6 +9,11 @@ import { DropdownOption } from '../../models/dropdown.model';
 import { StorageService } from '../../core/services/storage.service';
 import { UserAvatarComponent } from '../user-avatar/user-avatar.component';
 import { VideoTrackDirective } from './video-track.directive';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ChannelService } from '../../services/channel.service';
+import { DirectoryService } from '../../services/directory.service';
+import { RealtimeService } from '../../services/realtime.service';
+import { DirectoryUser } from '../../models/directory.model';
 import type { Track } from 'livekit-client';
 
 /** Where the collapsed bar was last dropped. */
@@ -49,6 +54,10 @@ function clampToViewport(right: number, bottom: number, el: HTMLElement): { righ
 })
 export class CallWindowComponent implements OnDestroy {
   private readonly calls = inject(CallService);
+  private readonly channels  = inject(ChannelService);
+  private readonly directory = inject(DirectoryService);
+  private readonly realtime  = inject(RealtimeService);
+  private readonly destroyRef = inject(DestroyRef);
 
   /** Container remote audio elements are attached to. Hidden; audio needs no visible host. */
   private readonly audioHost = viewChild<ElementRef<HTMLDivElement>>('audioHost');
@@ -63,14 +72,40 @@ export class CallWindowComponent implements OnDestroy {
   protected readonly cameraOn = computed(
     () => this.participants().find(p => p.isLocal)?.cameraOn ?? false);
 
+  /** True while the local user is sharing their screen. */
+  protected readonly screenSharing = this.calls.screenSharing;
+  /** True while the local user has their hand up. */
+  protected readonly handRaised = this.calls.handRaised;
+  /** True when the local user hosts this call, and so may mute others. */
+  protected readonly isHost = this.calls.isHost;
+
   /**
    * The camera track to show in a tile, if that person has one.
+   *
+   * Only the camera: a screen share is published by the same person but gets its own wide
+   * tile, so it must not replace their face.
    * @param userId Participant identity.
    * @returns The track, or undefined to fall back to the avatar.
    */
   protected videoOf(userId: string): Track | undefined {
-    return this.calls.videoTracks()[userId];
+    return this.calls.videoTracks()[`${userId}|camera`];
   }
+
+  /** The screen share on the stage, if there is one. Only ever one — the newest wins. */
+  protected readonly screenShares = computed(() => {
+    const people = this.participants();
+    return Object.entries(this.calls.videoTracks())
+      .filter(([key]) => key.endsWith('|screen_share'))
+      .map(([key, track]) => {
+        const identity = key.slice(0, key.lastIndexOf('|'));
+        const person = people.find(p => p.userId === identity);
+        // "You are" rather than "{name} is": the local row would otherwise read "You is sharing".
+        return {
+          key, track,
+          label: person?.isLocal ? 'You are sharing' : `${person?.name ?? 'Someone'} is sharing`,
+        };
+      });
+  });
 
   /** Collapsed to a bar, so a call can continue while the user reads another channel. */
   protected readonly minimised = this.calls.minimised;
@@ -246,6 +281,81 @@ export class CallWindowComponent implements OnDestroy {
   /** Turns the local camera on or off. */
   protected toggleCamera(): void {
     void this.calls.toggleCamera();
+  }
+
+  /** Starts or stops sharing the screen. */
+  protected toggleScreenShare(): void {
+    void this.calls.toggleScreenShare();
+  }
+
+  /** Raises or lowers the local hand. */
+  protected toggleHand(): void {
+    void this.calls.toggleHand();
+  }
+
+  // ── Inviting ─────────────────────────────────────────────────────────────────
+  /** Whether the invite picker is open under the attendee list. */
+  protected readonly inviteOpen = signal(false);
+  /** Search text for the invite picker. */
+  protected readonly inviteQuery = signal('');
+  /** Everyone in the workspace, loaded the first time Invite is opened. */
+  private readonly inviteCandidates = signal<DirectoryUser[]>([]);
+  /** Who has already been invited this call, so the row can say so. */
+  protected readonly invitedIds = signal<ReadonlySet<string>>(new Set());
+
+  /**
+   * People who can still be invited: everyone in the workspace who is not already here.
+   *
+   * Capped at eight rows — the panel is narrow, and the search is how you find somebody
+   * further down.
+   */
+  protected readonly inviteMatches = computed(() => {
+    const here = new Set(this.participants().map(p => p.userId));
+    const q = this.inviteQuery().toLowerCase().trim();
+    return this.inviteCandidates()
+      .filter(u => !here.has(u.id) && (!q || u.name.toLowerCase().includes(q)))
+      .slice(0, 8);
+  });
+
+  /** Opens the picker, loading the workspace list the first time it is needed. */
+  protected openInvite(): void {
+    this.inviteOpen.set(true);
+    if (this.inviteCandidates().length) return;
+
+    const workspaceId = this.channels.findById(this.room()?.channelId ?? '')?.workspaceId;
+    if (!workspaceId) return;
+
+    this.directory.listWorkspaceMembers(workspaceId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: users => this.inviteCandidates.set(users),
+        error: () => { /* the picker just stays empty */ },
+      });
+  }
+
+  /** Sends one invite. @param user Who to invite. */
+  protected invite(user: DirectoryUser): void {
+    const channelId = this.room()?.channelId;
+    if (!channelId) return;
+
+    // Marked straight away: the invite is fire-and-forget, so there is no reply to wait for.
+    this.invitedIds.update(prev => new Set(prev).add(user.id));
+    void this.realtime.inviteToCall(channelId, user.id, this.room()?.title ?? null);
+  }
+
+  /** @param e Input event from the invite search box. */
+  protected onInviteQuery(e: Event): void {
+    this.inviteQuery.set((e.target as HTMLInputElement).value);
+  }
+
+  /** Asks one person to mute themselves. Host only. @param userId Who to mute. */
+  protected muteParticipant(userId: string): void {
+    void this.calls.muteParticipant(userId);
+  }
+
+  /** Clears the message banner. The call itself is unaffected. */
+  protected dismissError(): void {
+    this.calls.error.set(null);
   }
 
   protected toggleMic(): void {

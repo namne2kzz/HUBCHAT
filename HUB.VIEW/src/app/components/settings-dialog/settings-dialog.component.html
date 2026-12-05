@@ -329,7 +329,7 @@
                 </button>
               }
             </div>
-            <p class="settings-sub">Orange is NHub's own. The rest only change the accent, not the surfaces.</p>
+            <p class="settings-sub">Orange is HubChat's own. The rest only change the accent, not the surfaces.</p>
           </div>
 
           <div class="sd-row-group">
@@ -436,7 +436,7 @@
             <p class="settings-sub">Every time in HUB — reminders, calendar, messages — uses this.</p>
           </div>
 
-          <!-- Read-only: the zone lives in NFlow (the identity provider), so it is set in one place
+          <!-- Read-only: the zone lives in Dashboard (the identity provider), so it is set in one place
                and shown here so the user knows which zone their times are in. -->
           <div class="sd-row-group">
             <div class="settings-row">
@@ -445,9 +445,9 @@
             </div>
 
             @if (tz.isFollowingBrowser()) {
-              <p class="settings-sub">Following this device's timezone. Set one in NFlow to pin it.</p>
+              <p class="settings-sub">Following this device's timezone. Set one in Dashboard to pin it.</p>
             } @else {
-              <p class="settings-sub">From your NFlow profile — all times in HUB use this zone.</p>
+              <p class="settings-sub">From your Dashboard profile — all times in HUB use this zone.</p>
             }
 
             @if (tz.differsFromBrowser()) {
@@ -457,7 +457,7 @@
             }
 
             <a class="settings-link" [href]="dashboardSettingsUrl" target="_blank" rel="noopener">
-              Change in NFlow settings ↗
+              Change in Dashboard settings ↗
             </a>
           </div>
         }
@@ -467,7 +467,7 @@
           <div class="sd-row-group sd-about-head">
             <div class="sd-about-mark" aria-hidden="true">N</div>
             <div>
-              <p class="sd-about-name">NHub</p>
+              <p class="sd-about-name">Epoch Team</p>
               <p class="settings-sub">Version {{ version }}</p>
             </div>
           </div>

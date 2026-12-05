@@ -15,6 +15,7 @@ import { DirectoryUser } from '../../models/directory.model';
 import { DirectoryService } from '../../services/directory.service';
 import { MessageDto } from '../../models/message.model';
 import { extractSharedLinks } from '../../utils/link-extract.util';
+import { isGeneratedGroupName } from '../../utils/group-name.util';
 
 type InfoTab = 'about' | 'members' | 'files' | 'pinned' | 'settings';
 
@@ -62,6 +63,8 @@ export class ChannelInfoPanelComponent implements OnInit, AfterViewInit {
   readonly memberCountChanged = output<number>();
   /** Emitted after the topic is updated so the parent can refresh its channel copy. */
   readonly topicChanged = output<string>();
+  /** The group was renamed, so the channel list and header can show the new name. */
+  readonly renamed = output<string>();
   /** Emitted after leaving the channel. */
   readonly left = output<void>();
   /** Emitted after joining the channel. */
@@ -92,6 +95,10 @@ export class ChannelInfoPanelComponent implements OnInit, AfterViewInit {
   protected readonly editingTopic = signal(false);
   protected readonly topicDraft   = signal('');
   protected readonly savingTopic  = signal(false);
+
+  protected readonly editingName = signal(false);
+  protected readonly nameDraft   = signal('');
+  protected readonly savingName  = signal(false);
   protected readonly copied       = signal(false);
 
   // ── Per-channel notification override (spec page 18) ──────────────────────
@@ -256,6 +263,25 @@ export class ChannelInfoPanelComponent implements OnInit, AfterViewInit {
     return this.channel().type === ChannelType.Dm || this.channel().type === ChannelType.GroupDm;
   }
 
+  /** True only for a group DM, which is the one conversation a person can name themselves. */
+  protected get isGroupDm(): boolean {
+    return this.channel().type === ChannelType.GroupDm;
+  }
+
+  /** True once somebody has named this group, rather than it still carrying the placeholder. */
+  protected hasCustomName(): boolean {
+    return !isGeneratedGroupName(this.channel().name);
+  }
+
+  /**
+   * True when this user may rename the group. Mirrors what UpdateChannel enforces server-side
+   * (Owner or Admin), so the Edit button is absent rather than failing with a 403 when pressed.
+   */
+  protected get canRename(): boolean {
+    const r = this.channel().myRole;
+    return r === ChannelMemberRole.Owner || r === ChannelMemberRole.Admin;
+  }
+
   /** True when the current user is a member — drives the Leave/Join toggle. */
   protected get isMember(): boolean {
     return this.channel().isMember;
@@ -300,6 +326,39 @@ export class ChannelInfoPanelComponent implements OnInit, AfterViewInit {
 
   protected onTopicInput(event: Event): void {
     this.topicDraft.set((event.target as HTMLInputElement).value);
+  }
+
+  /** Opens the group-name editor, starting from the current name rather than the placeholder. */
+  protected startEditName(): void {
+    this.nameDraft.set(this.hasCustomName() ? this.channel().name : '');
+    this.editingName.set(true);
+  }
+
+  protected onNameInput(event: Event): void {
+    this.nameDraft.set((event.target as HTMLInputElement).value);
+  }
+
+  /**
+   * Renames the group.
+   *
+   * An empty name is not a rename: the server keeps the current value for a blank one, so
+   * sending it would close the editor while changing nothing.
+   */
+  protected saveName(): void {
+    const name = this.nameDraft().trim();
+    if (!name) return;
+
+    this.savingName.set(true);
+    this.channelSvc.update(this.channelId(), { name })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: updated => {
+          this.savingName.set(false);
+          this.editingName.set(false);
+          this.renamed.emit(updated.name);
+        },
+        error: () => this.savingName.set(false),
+      });
   }
 
   protected saveTopic(): void {

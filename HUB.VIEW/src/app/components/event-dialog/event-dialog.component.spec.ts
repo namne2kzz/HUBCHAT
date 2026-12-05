@@ -2,6 +2,8 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
 import { EventDialogComponent } from './event-dialog.component';
 import { CalendarService } from '../../services/calendar.service';
+import { ChannelService } from '../../services/channel.service';
+import { ChannelDto } from '../../models/channel.model';
 import { CalendarEventDto, CreateCalendarEventRequest } from '../../models/calendar.model';
 import { ConfirmDialogService } from '../../services/confirm-dialog.service';
 import { DisplayTimezoneService } from '../../services/display-timezone.service';
@@ -14,6 +16,7 @@ describe('EventDialogComponent', () => {
   let fixture: ComponentFixture<EventDialogComponent>;
   let calendar: jasmine.SpyObj<CalendarService>;
   let confirmDialog: jasmine.SpyObj<ConfirmDialogService>;
+  let channelSvc: jasmine.SpyObj<ChannelService>;
 
   /** Reaches the component's protected members, which the template uses but TypeScript hides from tests. */
   interface Internals {
@@ -30,6 +33,12 @@ describe('EventDialogComponent', () => {
     canSave: () => boolean;
     submit(): void;
     remove(): Promise<void>;
+    canInvite: () => boolean;
+    invited: { set(v: unknown[]): void; (): unknown[] };
+    inviteQuery: { set(v: string): void };
+    inviteMatches: () => { id: string; name: string }[];
+    invite(u: unknown): void;
+    uninvite(id: string): void;
     onStartChange(v: string): void;
     onStartDateChange(v: string): void;
     toggleAllDay(allDay: boolean): void;
@@ -66,6 +75,8 @@ describe('EventDialogComponent', () => {
     calendar.update.and.returnValue(of(existing));
     calendar.delete.and.returnValue(of(undefined));
 
+    channelSvc = jasmine.createSpyObj<ChannelService>('ChannelService', ['openGroupDm']);
+
     confirmDialog = jasmine.createSpyObj<ConfirmDialogService>('ConfirmDialogService', ['confirm']);
     confirmDialog.confirm.and.resolveTo(true);
 
@@ -73,6 +84,7 @@ describe('EventDialogComponent', () => {
       imports: [EventDialogComponent],
       providers: [
         { provide: CalendarService, useValue: calendar },
+        { provide: ChannelService, useValue: channelSvc },
         { provide: ConfirmDialogService, useValue: confirmDialog },
         {
           provide: DisplayTimezoneService,
@@ -391,6 +403,79 @@ describe('EventDialogComponent', () => {
       c.title.set('Retro');
       c.onKeydown(new KeyboardEvent('keydown', { key: 'Enter' }));
       expect(calendar.create).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('inviting people (a meeting)', () => {
+    const alice = { id: 'u2', name: 'Alice', avatarUrl: null, avatarClass: 'avatar-1' };
+    const bob   = { id: 'u3', name: 'Bob',   avatarUrl: null, avatarClass: 'avatar-2' };
+
+    it('offers the invite row only on a new event outside a channel', async () => {
+      let c = await create({ workspaceId: 'w1', candidates: [alice] });
+      expect(c.canInvite()).toBeTrue();
+
+      // Inside a channel the audience is already settled.
+      c = await create({ workspaceId: 'w1', candidates: [alice], channelId: 'c1' });
+      expect(c.canInvite()).toBeFalse();
+
+      // Editing does not re-pick the audience: the event already has its channel.
+      c = await create({ workspaceId: 'w1', candidates: [alice], event: existing });
+      expect(c.canInvite()).toBeFalse();
+    });
+
+    it('hides the invite row when there is nobody to invite', async () => {
+      const c = await create({ workspaceId: 'w1', candidates: [] });
+      expect(c.canInvite()).toBeFalse();
+    });
+
+    it('drops people already chosen from the matches', async () => {
+      const c = await create({ workspaceId: 'w1', candidates: [alice, bob] });
+      expect(c.inviteMatches().length).toBe(2);
+
+      c.invite(alice);
+
+      expect(c.inviteMatches().map(m => m.id)).toEqual(['u3']);
+      expect(c.invited().length).toBe(1);
+    });
+
+    it('creates a personal event when nobody is invited', async () => {
+      const c = await create({ workspaceId: 'w1', candidates: [alice] });
+      c.title.set('Solo planning');
+      c.submit();
+
+      expect(channelSvc.openGroupDm).not.toHaveBeenCalled();
+      expect(calendar.create).toHaveBeenCalled();
+      const body = calendar.create.calls.mostRecent().args[0] as { channelId: string | null };
+      expect(body.channelId).toBeNull();
+    });
+
+    it('opens a group conversation and attaches the event to it', async () => {
+      // Only the id is read here; the rest of ChannelDto is irrelevant to this path.
+      channelSvc.openGroupDm.and.returnValue(of({ id: 'c9' } as ChannelDto));
+
+      const c = await create({ workspaceId: 'w1', candidates: [alice, bob] });
+      c.title.set('Design sync');
+      c.invite(alice);
+      c.invite(bob);
+      c.submit();
+
+      // The meeting needs somewhere to meet: the channel is created first.
+      expect(channelSvc.openGroupDm).toHaveBeenCalledWith('w1', ['u2', 'u3']);
+      const body = calendar.create.calls.mostRecent().args[0] as { channelId: string | null };
+      expect(body.channelId).toBe('c9');
+    });
+
+    it('does not create the event when the conversation cannot be opened', async () => {
+      channelSvc.openGroupDm.and.returnValue(throwError(() => new Error('nope')));
+
+      const c = await create({ workspaceId: 'w1', candidates: [alice] });
+      c.title.set('Design sync');
+      c.invite(alice);
+      c.submit();
+
+      // An event attached to no channel would be a meeting nobody else can see.
+      expect(calendar.create).not.toHaveBeenCalled();
+      expect(c.error()).toBeTruthy();
     });
   });
 });

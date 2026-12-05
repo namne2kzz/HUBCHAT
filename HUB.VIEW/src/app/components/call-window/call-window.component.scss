@@ -155,11 +155,30 @@
 }
 
 .cw-error {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
   margin: 0;
   padding: 0.55rem 0.9rem;
   font-size: 0.8rem;
   color: var(--danger-text);
   background: var(--danger-soft);
+}
+
+.cw-error-text { flex: 1; min-width: 0; }
+
+.cw-error-close {
+  display: grid; place-items: center;
+  flex-shrink: 0;
+  /* 28px rather than the icon's 14: a close button needs a target you can hit without aiming. */
+  width: 28px; height: 28px;
+  padding: 0;
+  border: 0; border-radius: 6px;
+  background: transparent; color: inherit;
+  cursor: pointer;
+  opacity: 0.75;
+
+  &:hover { opacity: 1; background: rgb(0 0 0 / 0.15); }
 }
 
 /* ── Stage ──────────────────────────────────────────────────────────────── */
@@ -177,8 +196,36 @@
 }
 
 .cw-tile {
+  position: relative;
   display: flex; flex-direction: column;
   align-items: center; justify-content: center; gap: 0.9rem;
+}
+
+/* A raised hand has to be noticed across the room, so it sits over the tile in the accent and
+   waves once a second rather than sitting still. Amber would read as a warning; this is a
+   request for a turn to speak. */
+.cw-hand {
+  position: absolute;
+  top: 8px; left: 8px;
+  z-index: 2;
+  display: grid; place-items: center;
+  width: 32px; height: 32px;
+  color: var(--accent-contrast);
+  background: var(--accent);
+  border-radius: 999px;
+  box-shadow: var(--shadow-sm);
+  animation: cw-wave 1.1s ease-in-out infinite;
+}
+
+@keyframes cw-wave {
+  0%, 60%, 100% { transform: rotate(0deg); }
+  20%           { transform: rotate(-14deg); }
+  40%           { transform: rotate(14deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* The badge still appears; only the waving stops. */
+  .cw-hand { animation: none; }
 }
 
 /* A tile with video is a framed rectangle rather than a circle: cropping a face into a circle
@@ -195,6 +242,19 @@
 
 /* Your own picture is a mirror: people expect to move left and see themselves move left. */
 .cw-video--mirror { transform: scaleX(-1); }
+
+/* A shared screen is what everyone is reading, so it takes the full width of the stage and
+   the faces keep their row below it. */
+.cw-tile--screen { grid-column: 1 / -1; }
+
+/* contain, not cover: cropping a shared screen hides the edges of what is being shown, which
+   is where menus and toolbars live. Letterboxing is the lesser cost here. */
+.cw-video--screen {
+  aspect-ratio: auto;
+  max-height: 58vh;
+  object-fit: contain;
+  transform: none;
+}
 
 /* Big circles, not boxed tiles: with no video there is nothing to frame, and a large avatar
    is what tells you at a glance who is on the call. */
@@ -293,6 +353,30 @@
   &--off { color: var(--danger-text); }
 }
 
+/* Camera / screen-share markers. Quieter than the mic icon, which is the one that changes
+   colour: these say what someone is doing, not what is wrong. */
+.cw-person-flag {
+  display: grid; place-items: center;
+  flex-shrink: 0;
+  color: var(--text-muted);
+
+  /* The hand is a request waiting on an answer, so it keeps the accent the tile badge uses. */
+  &--hand { color: var(--accent-text); }
+}
+
+.cw-person-mute {
+  flex-shrink: 0;
+  height: 22px;
+  padding: 0 8px;
+  font-size: 0.7rem; font-weight: 600; font-family: inherit;
+  color: var(--text-secondary);
+  background: transparent;
+  border: 1px solid var(--border); border-radius: 6px;
+  cursor: pointer;
+
+  &:hover { color: var(--danger-text); border-color: var(--danger-border); }
+}
+
 .cw-settings { padding: 0.9rem; display: flex; flex-direction: column; gap: 0.9rem; }
 .cw-field { display: flex; flex-direction: column; gap: 0.3rem; }
 
@@ -322,4 +406,67 @@
     position: absolute; inset: 56px 0 0 auto;
     width: 100%;
   }
+}
+
+/* ── Invite, under the attendee list ────────────────────────────────────────── */
+.cw-invite {
+  padding: 0.6rem 0.9rem 0.9rem;
+  border-top: 1px solid var(--border);
+}
+
+.cw-invite-open,
+.cw-invite-close {
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+  width: 100%; height: 30px;
+  font-size: 0.78rem; font-weight: 600; font-family: inherit;
+  color: var(--text-secondary);
+  background: transparent;
+  border: 1px solid var(--border); border-radius: 7px;
+  cursor: pointer;
+
+  &:hover { background: var(--bg-hover); color: var(--text-primary); }
+}
+
+.cw-invite-close { margin-top: 6px; }
+
+.cw-invite-search {
+  width: 100%; height: 30px;
+  padding: 0 8px;
+  font-size: 0.78rem; font-family: inherit;
+  color: var(--text-primary);
+  background: var(--bg-surface-2);
+  border: 1px solid var(--border); border-radius: 7px;
+  outline: none;
+
+  &:focus { border-color: var(--accent); }
+}
+
+.cw-invite-list {
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+  /* Capped so the picker cannot push Done out of reach in a short window. */
+  max-height: 180px; overflow-y: auto;
+}
+
+.cw-invite-row {
+  display: flex; align-items: center; gap: 8px;
+  width: 100%;
+  padding: 5px 6px;
+  font-size: 0.78rem; text-align: left; font-family: inherit;
+  color: var(--text-primary);
+  background: transparent; border: 0; border-radius: 6px;
+  cursor: pointer;
+
+  &:hover { background: var(--bg-hover); }
+}
+
+.cw-invite-face { width: 22px; height: 22px; border-radius: 999px; font-size: 10px; }
+.cw-invite-name { flex: 1; min-width: 0; }
+
+/* Invites are fire-and-forget, so this says "sent", not "accepted". */
+.cw-invite-sent {
+  flex-shrink: 0;
+  font-size: 0.68rem;
+  color: var(--text-muted);
 }

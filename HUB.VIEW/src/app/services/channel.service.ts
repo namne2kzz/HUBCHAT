@@ -110,6 +110,23 @@ export class ChannelService {
     this.showChatPane();
   }
 
+  /**
+   * Set when a channel should open its call pre-join screen as soon as it has loaded. The
+   * calendar sets it from a meeting's Join button, which has no @Output path to the channel
+   * page. The page clears it after acting, so re-opening the channel does not ring again.
+   */
+  readonly requestedCallChannelId = signal<string | null>(null);
+
+  /**
+   * Opens a channel and asks it to start or join its call.
+   * @param channelId Channel whose call to open.
+   */
+  requestCall(channelId: string): void {
+    this.requestedCallChannelId.set(channelId);
+    this.selectChannel(channelId);
+    this.showChatPane();
+  }
+
   /** Shows the conversation pane on a phone. */
   showChatPane(): void { this._mobilePane.set('chat'); }
 

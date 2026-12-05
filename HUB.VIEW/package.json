@@ -1,5 +1,5 @@
 {
-  "name": "nexus-hub",
+  "name": "hubchat",
   "version": "0.0.0",
   "scripts": {
     "ng": "ng",

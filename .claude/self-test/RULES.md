@@ -85,31 +85,31 @@ Mỗi case chỉ có **đúng 1 dòng**, ghi đè sau mỗi lần chạy (không
 
 Chỉ ghi **lỗi hệ thống thật** — behavior sai so với `.dod.md` hoặc lỗi rõ ràng (crash, exception, mất message, sai validation, message không realtime, attachment 403...). Append dòng mới ở **cuối** bảng:
 
-| ID | Ngày phát hiện | Module | Mức độ | Mô tả + bước repro | Trạng thái | Test case liên quan | Ngày promote lên Nexus |
+| ID | Ngày phát hiện | Module | Mức độ | Mô tả + bước repro | Trạng thái | Test case liên quan | Ngày promote lên Epoch |
 |----|----------------|--------|--------|---------------------|------------|----------------------|--------------------------|
 
 - **Mức độ**: Critical (mất dữ liệu/crash/security/leak cross-tenant) · High (sai business rule, realtime không chạy) · Medium (sai UX rõ ràng nhưng không chặn flow) · Low (cosmetic).
 - **Trạng thái**: Open · Fixed · WontFix.
 - ID dạng `BUG-001`, `BUG-002`... tăng dần, không tái sử dụng số đã xoá.
-- **Ngày promote lên Nexus**: mặc định `-`. Xem mục 5b.
+- **Ngày promote lên Epoch**: mặc định `-`. Xem mục 5b.
 
 ## 5. `improvements.md` — Improvement Tracker
 
 Ý tưởng cải tiến phát hiện trong lúc test — **không phải lỗi**. Append cuối bảng:
 
-| ID | Ngày | Module | Loại | Đề xuất | Trạng thái | Ngày promote lên Nexus |
+| ID | Ngày | Module | Loại | Đề xuất | Trạng thái | Ngày promote lên Epoch |
 |----|------|--------|------|---------|------------|--------------------------|
 
 - **Loại**: UX · Performance · Business logic suggestion.
 - **Trạng thái**: Proposed · Accepted · Rejected · Done.
 - ID dạng `IMP-001`, `IMP-002`...
 
-## 5b. Promote ticket lên Nexus (DASHBOARD)
+## 5b. Promote ticket lên Epoch (DASHBOARD)
 
-"Nexus" = app DASHBOARD (`C:\DEV\DASHBOARD`) — dùng WorkItem/Backlog của nó để track bug/improvement thật của HUB.
+"Epoch" = app DASHBOARD (`C:\DEV\DASHBOARD`) — dùng WorkItem/Backlog của nó để track bug/improvement thật của HUB.
 
-- **KHÔNG tự động promote.** Mọi dòng mặc định cột "Ngày promote lên Nexus" = `-`.
-- Chỉ promote khi **user yêu cầu rõ ràng** (vd "promote BUG-003 lên Nexus").
+- **KHÔNG tự động promote.** Mọi dòng mặc định cột "Ngày promote lên Epoch" = `-`.
+- Chỉ promote khi **user yêu cầu rõ ràng** (vd "promote BUG-003 lên Epoch").
 - Khi được yêu cầu: tạo work item thật trong DASHBOARD (qua UI Playwright hoặc API), loại Bug/Task, nội dung lấy từ cột "Mô tả + bước repro" (bugs) hoặc "Đề xuất" (improvements). Tạo xong → điền ngày thật vào cột đó (không sửa cột khác).
 - 1 dòng chỉ promote 1 lần — đã có ngày thì không tạo ticket trùng trừ khi user yêu cầu lại.
 

@@ -7,7 +7,7 @@ import { MessageDeletedEvent, MessageEditedEvent, MessageReceivedEvent, Reaction
 import { ChannelAccessGrantedEvent, ChannelAccessRevokedEvent, ChannelReadEvent, ReadReceiptEvent } from '../models/channel.model';
 import { NotificationReceivedEvent } from '../models/notification.model';
 import { CustomStatusChangedEvent, PresenceChangedEvent } from '../models/presence.model';
-import { CallSignalEvent } from '../models/call.model';
+import { CallInviteEvent, CallSignalEvent } from '../models/call.model';
 
 export type HubConnectionState = 'disconnected' | 'connecting' | 'connected' | 'reconnecting';
 
@@ -49,6 +49,8 @@ export class RealtimeService implements OnDestroy {
   readonly callEnded$ = new Subject<CallSignalEvent>();
   /** A ringing call was declined, so the caller can stop waiting. */
   readonly callDeclined$ = new Subject<CallSignalEvent>();
+  /** Somebody asked this user to join a call in a channel they may not be in yet. */
+  readonly callInviteReceived$ = new Subject<CallInviteEvent>();
 
   /**
    * Emits after an automatic reconnect. Group memberships and anything pushed while disconnected are lost —
@@ -200,6 +202,7 @@ export class RealtimeService implements OnDestroy {
     this.connection.on('callStarted',          (e: CallSignalEvent)           => this.callStarted$.next(e));
     this.connection.on('callEnded',            (e: CallSignalEvent)           => this.callEnded$.next(e));
     this.connection.on('callDeclined',         (e: CallSignalEvent)           => this.callDeclined$.next(e));
+    this.connection.on('callInviteReceived',   (e: CallInviteEvent)           => this.callInviteReceived$.next(e));
   }
 
   /**
@@ -227,5 +230,17 @@ export class RealtimeService implements OnDestroy {
   async declineCall(channelId: string): Promise<void> {
     if (this.connection?.state !== signalR.HubConnectionState.Connected) return;
     await this.connection.invoke('DeclineCall', channelId).catch(() => { /* silent */ });
+  }
+
+  /**
+   * Invites somebody outside the channel to join the call happening in it.
+   * @param channelId Channel whose call they are asked to join.
+   * @param inviteeUserId Who to invite.
+   * @param eventTitle What the meeting is called, for the prompt's wording.
+   */
+  async inviteToCall(channelId: string, inviteeUserId: string, eventTitle: string | null): Promise<void> {
+    if (this.connection?.state !== signalR.HubConnectionState.Connected) return;
+    await this.connection.invoke('InviteToCall', channelId, inviteeUserId, eventTitle)
+      .catch(() => { /* the invitee simply sees no prompt */ });
   }
 }

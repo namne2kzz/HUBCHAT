@@ -92,7 +92,7 @@ HUB phụ thuộc DASHBOARD: JWT (HMAC-SHA256) do DASHBOARD phát hành, data pu
    - Phát hiện điểm cải tiến (không phải lỗi) → thêm dòng `improvements.md`.
 
 **KHÔNG sửa code app trong lúc test.** Phát hiện bug → ghi nhận, báo user, để user quyết định fix.
-**KHÔNG tự promote** bug/improvement lên Nexus (work item thật trong DASHBOARD) — chỉ khi user yêu cầu rõ ràng (RULES.md mục 5b).
+**KHÔNG tự promote** bug/improvement lên Epoch (work item thật trong DASHBOARD) — chỉ khi user yêu cầu rõ ràng (RULES.md mục 5b).
 
 ---
 

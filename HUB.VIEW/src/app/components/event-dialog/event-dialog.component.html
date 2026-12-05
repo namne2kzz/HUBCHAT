@@ -25,11 +25,60 @@
 
       <!-- Title: the largest field, because it is what the event is. -->
       <div class="field">
-        <label class="field-label" for="event-title">Title</label>
+        <label class="field-label" for="event-title">
+          Title <span class="field-required" aria-hidden="true">*</span>
+        </label>
         <input #titleInput id="event-title" type="text" class="field-input evt-title-input"
                [ngModel]="title()" (ngModelChange)="title.set($event)"
-               name="title" maxlength="200" placeholder="Sprint review" autocomplete="off" />
+               name="title" maxlength="200" placeholder="Sprint review" autocomplete="off" required />
       </div>
+
+      <!-- Invite people — only on a new event outside a channel. Choosing anyone turns this
+           into a meeting: a group conversation is created and the event is attached to it, so
+           everyone invited sees it and has somewhere to join the call from. -->
+      @if (canInvite()) {
+        <div class="field">
+          <label class="field-label" for="event-invite">Invite people</label>
+
+          @if (invited().length) {
+            <div class="evt-invited">
+              @for (m of invited(); track m.id) {
+                <span class="evt-chip">
+                  <app-user-avatar class="evt-chip-face" [name]="m.name"
+                                   [avatarUrl]="m.avatarUrl" [avatarClass]="m.avatarClass" />
+                  {{ m.name }}
+                  <button type="button" class="evt-chip-x" (click)="uninvite(m.id)"
+                          [attr.aria-label]="'Remove ' + m.name">
+                    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round">
+                      <path d="M6 18L18 6M6 6l12 12"/>
+                    </svg>
+                  </button>
+                </span>
+              }
+            </div>
+          }
+
+          <input id="event-invite" type="text" class="field-input" autocomplete="off"
+                 [ngModel]="inviteQuery()" (ngModelChange)="inviteQuery.set($event)"
+                 name="invite" placeholder="Search people to invite" />
+
+          @if (inviteMatches().length) {
+            <div class="evt-invite-list">
+              @for (m of inviteMatches(); track m.id) {
+                <button type="button" class="evt-invite-row" (click)="invite(m)">
+                  <app-user-avatar class="evt-invite-face" [name]="m.name"
+                                   [avatarUrl]="m.avatarUrl" [avatarClass]="m.avatarClass" />
+                  <span>{{ m.name }}</span>
+                </button>
+              }
+            </div>
+          }
+
+          @if (invited().length) {
+            <p class="field-hint">A group conversation will be created for this meeting.</p>
+          }
+        </div>
+      }
 
       <!-- All day -->
       <label class="checkbox-row">

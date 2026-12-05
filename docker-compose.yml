@@ -322,7 +322,7 @@ services:
     build:
       context: .
       dockerfile: HUB.VIEW/Dockerfile
-    ports: ["4202:80"] # NHub frontend
+    ports: ["4202:80"] # HubChat frontend
     depends_on: [gateway]
 
 volumes:

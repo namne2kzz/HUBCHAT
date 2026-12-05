@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { UserSettingsService } from './user-settings.service';
 import { RealtimeService } from './realtime.service';
+import { NotificationType } from '../models/notification.model';
 
 /**
  * Covers the CF-9 notification rules: "turn off until…" (mutedUntil), and "only when mentioned" — the one
@@ -70,22 +71,32 @@ describe('UserSettingsService notifications', () => {
 
   describe('shouldSurfaceNotification (panel + badge gate)', () => {
     it('surfaces everything when not muted', () => {
-      expect(service.shouldSurfaceNotification(false)).toBeTrue();
-      expect(service.shouldSurfaceNotification(true)).toBeTrue();
+      expect(service.shouldSurfaceNotification(NotificationType.System)).toBeTrue();
+      expect(service.shouldSurfaceNotification(NotificationType.Mention)).toBeTrue();
     });
 
     it('drops a non-mention notification while muted (the reported bug: config off must silence)', () => {
       service.muteFor('1h');
       service.setOnlyWhenMentioned(false);
-      expect(service.shouldSurfaceNotification(false)).toBeFalse();
-      expect(service.shouldSurfaceNotification(true)).toBeFalse(); // option off → even mentions silent
+      expect(service.shouldSurfaceNotification(NotificationType.System)).toBeFalse();
+      // Option off → even mentions silent.
+      expect(service.shouldSurfaceNotification(NotificationType.Mention)).toBeFalse();
     });
 
     it('lets a mention/DM through while muted only when the option is on', () => {
       service.muteFor('1h');
       service.setOnlyWhenMentioned(true);
-      expect(service.shouldSurfaceNotification(true)).toBeTrue();   // Mention / DM
-      expect(service.shouldSurfaceNotification(false)).toBeFalse(); // System stays silent
+      expect(service.shouldSurfaceNotification(NotificationType.Mention)).toBeTrue();
+      expect(service.shouldSurfaceNotification(NotificationType.DirectMessage)).toBeTrue();
+      expect(service.shouldSurfaceNotification(NotificationType.System)).toBeFalse();
+    });
+
+    it('never silences a meeting reminder, however hard the user muted', () => {
+      service.muteFor('1h');
+      service.setOnlyWhenMentioned(false);
+
+      // Muting is "stop interrupting me with messages", not "let me miss my meetings".
+      expect(service.shouldSurfaceNotification(NotificationType.EventReminder)).toBeTrue();
     });
   });
 

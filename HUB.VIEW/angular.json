@@ -3,7 +3,7 @@
   "version": 1,
   "newProjectRoot": "projects",
   "projects": {
-    "nexus-hub": {
+    "hubchat": {
       "projectType": "application",
       "schematics": {
         "@schematics/angular:component": {
@@ -19,7 +19,7 @@
         "build": {
           "builder": "@angular-devkit/build-angular:application",
           "options": {
-            "outputPath": "dist/nexus-hub",
+            "outputPath": "dist/hubchat",
             "index": "src/index.html",
             "browser": "src/main.ts",
             "polyfills": [
@@ -82,10 +82,10 @@
           "builder": "@angular-devkit/build-angular:dev-server",
           "configurations": {
             "production": {
-              "buildTarget": "nexus-hub:build:production"
+              "buildTarget": "hubchat:build:production"
             },
             "development": {
-              "buildTarget": "nexus-hub:build:development"
+              "buildTarget": "hubchat:build:development"
             }
           },
           "defaultConfiguration": "development",

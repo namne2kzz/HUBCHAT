@@ -1,9 +1,11 @@
 <div class="ic-overlay">
   <div class="ic-dialog" role="dialog" aria-modal="true" aria-labelledby="ic-title">
-    <span class="ic-avatar" [class]="'ic-avatar ' + avatarClass()">{{ initial() }}</span>
+    <!-- The shared avatar, so a caller's uploaded picture shows here as it does everywhere else. -->
+    <app-user-avatar class="ic-avatar" [name]="title()"
+                     [avatarUrl]="avatarUrl()" [avatarClass]="avatarClass()" />
 
     <p class="ic-from" id="ic-title">{{ title() }}</p>
-    <p class="ic-sub">Incoming call</p>
+    <p class="ic-sub">{{ subtitle() }}</p>
 
     <div class="ic-actions">
       <button type="button" class="ic-round ic-round--decline" (click)="declined.emit()"

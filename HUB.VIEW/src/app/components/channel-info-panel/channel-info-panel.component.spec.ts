@@ -155,4 +155,87 @@ describe('ChannelInfoPanelComponent — archive', () => {
     });
   });
 
+  describe('renaming a group', () => {
+    const PLACEHOLDER = 'gdm-0123456789abcdef0123456789abcdef';
+
+    const group = (over: Partial<ChannelDto> = {}): ChannelDto =>
+      channel({ type: ChannelType.GroupDm, name: PLACEHOLDER, ...over });
+
+    it('is offered for a group but not for a one-to-one DM or a channel', () => {
+      mount(group());
+      expect(component['isGroupDm']).toBeTrue();
+
+      mount(channel({ type: ChannelType.Dm }));
+      expect(component['isGroupDm']).toBeFalse();
+
+      mount(channel());
+      expect(component['isGroupDm']).toBeFalse();
+    });
+
+    it('does not treat the server placeholder as a name somebody chose', () => {
+      mount(group());
+      expect(component['hasCustomName']()).toBeFalse();
+
+      mount(group({ name: 'Release crew' }));
+      expect(component['hasCustomName']()).toBeTrue();
+    });
+
+    it('is refused to a plain member, as the server would refuse it', () => {
+      mount(group({ myRole: ChannelMemberRole.Member }));
+      expect(component['canRename']).toBeFalse();
+
+      mount(group({ myRole: ChannelMemberRole.Admin }));
+      expect(component['canRename']).toBeTrue();
+    });
+
+    it('starts the editor empty while the group is still unnamed', () => {
+      mount(group());
+      component['startEditName']();
+      // Editing a hash the user never chose would make them delete it first.
+      expect(component['nameDraft']()).toBe('');
+    });
+
+    it('starts the editor from the current name once there is one', () => {
+      mount(group({ name: 'Release crew' }));
+      component['startEditName']();
+      expect(component['nameDraft']()).toBe('Release crew');
+    });
+
+    it('saves the trimmed name and announces it', () => {
+      mount(group());
+      channelSvc.update.and.returnValue(of(group({ name: 'Release crew' })));
+      let announced: string | undefined;
+      component.renamed.subscribe(n => { announced = n; });
+
+      component['nameDraft'].set('  Release crew  ');
+      component['saveName']();
+
+      expect(channelSvc.update).toHaveBeenCalledWith('c1', { name: 'Release crew' });
+      expect(announced).toBe('Release crew');
+      expect(component['editingName']()).toBeFalse();
+    });
+
+    it('ignores a blank name instead of closing the editor on a no-op', () => {
+      mount(group());
+      component['nameDraft'].set('   ');
+      component['saveName']();
+
+      // The server keeps the current name for a blank one, so this would change nothing.
+      expect(channelSvc.update).not.toHaveBeenCalled();
+      expect(component['editingName']()).toBeFalse();
+    });
+
+    it('keeps the editor open when the save fails', () => {
+      mount(group());
+      channelSvc.update.and.returnValue(throwError(() => new Error('nope')));
+
+      component['startEditName']();
+      component['nameDraft'].set('Release crew');
+      component['saveName']();
+
+      expect(component['editingName']()).toBeTrue();
+      expect(component['savingName']()).toBeFalse();
+    });
+  });
+
 });

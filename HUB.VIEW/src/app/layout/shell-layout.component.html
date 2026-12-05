@@ -9,7 +9,7 @@
   <nav class="rail" aria-label="Main navigation">
 
     <div class="rail-top">
-      <div class="rail-ws-icon" [title]="workspaceName() + ' · NHub'">{{ workspaceName().charAt(0) }}</div>
+      <div class="rail-ws-icon" [title]="workspaceName() + ' · HubChat'">{{ workspaceName().charAt(0) }}</div>
       <div class="rail-divider"></div>
 
       <!-- Channels -->
@@ -472,6 +472,27 @@
   <app-incoming-call-dialog
     [title]="channelLabel(ch)"
     [avatarClass]="dmAvatarClass(ch)"
+    [avatarUrl]="dmAvatarUrl(ch)"
     (accepted)="acceptCall()"
     (declined)="declineCall()" />
+}
+
+<!-- A call invite: same prompt as a ringing call, different words. The invitee may not be
+     in the channel yet, which is why accepting joins it first. -->
+@if (callInvite(); as inv) {
+  <app-incoming-call-dialog
+    [title]="inviterName()"
+    [subtitle]="'Invites you to join ' + (inv.eventTitle || 'a call')"
+    [avatarClass]="'avatar-neutral'"
+    (accepted)="acceptInvite()"
+    (declined)="declineInvite()" />
+}
+
+<!-- Meeting reminder, bottom-right. Mounted beside the incoming-call prompt for the same
+     reason: it has to reach the user wherever they are in the app. -->
+@if (meetingReminder(); as r) {
+  <app-meeting-toast
+    [reminder]="r"
+    (join)="joinFromReminder($event)"
+    (dismissed)="dismissReminder($event)" />
 }

@@ -31,6 +31,7 @@ import { CallPreviewChoice } from '../../models/call.model';
 
 import { DatePipe, DOCUMENT } from '@angular/common';
 import { UserAvatarComponent } from '../../components/user-avatar/user-avatar.component';
+import { isGeneratedGroupName } from '../../utils/group-name.util';
 
 @Component({
   selector: 'app-channel-detail-page',
@@ -377,6 +378,8 @@ export class ChannelDetailPageComponent implements OnInit, OnDestroy {
   protected readonly channelTitle = computed(() => {
     const ch = this.channel();
     if (!ch) return '';
+    // A group somebody named keeps that name; the placeholder is an id, not a label.
+    if (ch.type === ChannelType.GroupDm && !isGeneratedGroupName(ch.name)) return ch.name;
     // Group DM: join member names (everyone but me).
     if (ch.type === ChannelType.GroupDm && ch.groupMemberIds?.length) {
       const me = this.currentUserId();
@@ -769,6 +772,23 @@ export class ChannelDetailPageComponent implements OnInit, OnDestroy {
     this.channel.update(c => c ? { ...c, topic } : c);
   }
 
+  /**
+   * Reflects a rename immediately.
+   *
+   * The sidebar reads the channel cache rather than this page, so patching only the local
+   * signal would rename the header and leave the list showing the old name until a reload.
+   * @param name The new group name.
+   */
+  protected onRenamed(name: string): void {
+    this.channel.update(c => c ? { ...c, name } : c);
+
+    const cached = this.channelSvc.channelsCache();
+    if (cached) {
+      this.channelSvc.updateCache(
+        cached.map(c => (c.id === this.channelId ? { ...c, name } : c)));
+    }
+  }
+
   /** Called after leaving the channel from the info modal — closes it and clears the selection. */
   protected onChannelLeft(): void {
     this.infoOpen.set(false);
@@ -1112,6 +1132,20 @@ export class ChannelDetailPageComponent implements OnInit, OnDestroy {
       // channel (or a deleted one) stops at the end of the history instead of looping.
       if (this.hasMore() && !this.loading()) this.loadMore();
       else if (!this.hasMore()) this.channelSvc.requestedMessageId.set(null);
+    }, { injector: this.injector });
+
+    // The calendar's Join button asked to open this channel's call. It waits for the channel
+    // itself, because the pre-join screen needs the title and the call needs the channel id.
+    effect(() => {
+      const wanted = this.channelSvc.requestedCallChannelId();
+      if (!wanted) return;
+
+      const ch = this.channel();
+      if (!ch || ch.id !== wanted) return;
+
+      // Cleared first: startCall() opens a dialog, and leaving the request set would reopen it.
+      this.channelSvc.requestedCallChannelId.set(null);
+      this.startCall();
     }, { injector: this.injector });
   }
 

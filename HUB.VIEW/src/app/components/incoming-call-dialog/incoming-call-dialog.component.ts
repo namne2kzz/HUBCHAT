@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy, Component, computed, input, output,
 } from '@angular/core';
+import { UserAvatarComponent } from '../user-avatar/user-avatar.component';
 
 /**
  * The prompt for a call someone else started.
@@ -13,7 +14,7 @@ import {
 @Component({
   selector: 'app-incoming-call-dialog',
   standalone: true,
-  imports: [],
+  imports: [UserAvatarComponent],
   templateUrl: './incoming-call-dialog.component.html',
   styleUrl: './incoming-call-dialog.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -23,6 +24,14 @@ export class IncomingCallDialogComponent {
   readonly title = input.required<string>();
   /** Avatar colour class, matching the rest of the app. */
   readonly avatarClass = input('bg-slate-600');
+  /** Uploaded picture of the caller, or null to fall back to the colour. */
+  readonly avatarUrl = input<string | null>(null);
+
+  /**
+   * What is happening, under the name. Defaults to a plain ringing call; an invite overrides
+   * it to say who is asking and to what, which a bare "Incoming call" would not.
+   */
+  readonly subtitle = input('Incoming call');
 
   /** The user accepted; the shell opens the pre-join screen. */
   readonly accepted = output<void>();

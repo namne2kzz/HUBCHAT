@@ -15,6 +15,7 @@ import { ConfigService } from '../../core/services/config.service';
 import { AttachmentViewComponent } from '../attachment-view/attachment-view.component';
 import { WorkItemUnfurlComponent } from '../work-item-unfurl/work-item-unfurl.component';
 import { extractWorkItemKeys } from '../../utils/work-item-link.util';
+import { UserAvatarComponent } from '../user-avatar/user-avatar.component';
 
 interface MessageRow {
   msg: MessageDto;
@@ -69,7 +70,7 @@ const TAP_GUARD_MS = 300;
 @Component({
   selector: 'app-message-list',
   standalone: true,
-  imports: [DatePipe, NgTemplateOutlet, AttachmentViewComponent, WorkItemUnfurlComponent],
+  imports: [DatePipe, NgTemplateOutlet, AttachmentViewComponent, WorkItemUnfurlComponent, UserAvatarComponent],
   templateUrl: './message-list.component.html',
   styleUrl: './message-list.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -559,6 +560,16 @@ export class MessageListComponent {
   /** Avatar letter for an author (first character of their name). @param authorId Author id. */
   authorInitial(authorId: string): string {
     return (this.authors()[authorId]?.name ?? '?').charAt(0).toUpperCase();
+  }
+
+  /** The author's uploaded picture, or null to fall back to their colour. @param authorId Author id. */
+  authorAvatarUrl(authorId: string): string | null {
+    return this.authors()[authorId]?.avatarUrl ?? null;
+  }
+
+  /** The author's avatar colour class. @param authorId Author id. */
+  authorAvatarClass(authorId: string): string {
+    return this.authors()[authorId]?.avatarClass ?? 'avatar-neutral';
   }
 
   /** The author's custom-status emoji to show beside their name, or '' when none (CF-19). */

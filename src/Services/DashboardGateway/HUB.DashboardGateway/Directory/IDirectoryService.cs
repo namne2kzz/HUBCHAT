@@ -39,7 +39,7 @@ public interface IDirectoryService
     /// <param name="ct">Cancellation token.</param>
     Task<WorkItemContext?> GetWorkItemAsync(Guid workItemId, CancellationToken ct);
 
-    /// <summary>Gets a work item's context by its human key (e.g. "NFLOW-142"), cached read-through.</summary>
+    /// <summary>Gets a work item's context by its human key (e.g. "EPOCHSPACE-142"), cached read-through.</summary>
     /// <param name="key">The work item key.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The context, or null when malformed/not found.</returns>

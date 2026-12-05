@@ -110,7 +110,7 @@ export class DirectoryService {
   }
 
   /**
-   * Gets a work item's context by its human key (e.g. "NFLOW-142"), for unfurling a pasted link.
+   * Gets a work item's context by its human key (e.g. "EPOCHSPACE-142"), for unfurling a pasted link.
    * Returns null on 404/error without a toast — a bad or inaccessible key just doesn't render a card.
    * @param key Work item key.
    * @returns Observable of the context, or null.

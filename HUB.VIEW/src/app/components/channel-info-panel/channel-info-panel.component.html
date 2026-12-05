@@ -101,6 +101,34 @@
     }
 
     @if (tab() === 'about') {
+      <!-- Group name — only a group DM: a 1-1 DM is named after the other person, and a
+           channel's name is renamed from its Settings tab. -->
+      @if (isGroupDm) {
+        <div class="info-card">
+          <div class="info-card-head">
+            <span class="info-label">Group name</span>
+            @if (!editingName() && canRename) {
+              <button class="info-edit" (click)="startEditName()">Edit</button>
+            }
+          </div>
+          @if (editingName()) {
+            <input class="info-input" [value]="nameDraft()" (input)="onNameInput($event)"
+                   (keydown.enter)="saveName()" (keydown.escape)="editingName.set(false)"
+                   maxlength="80" placeholder="Name this group" />
+            <div class="info-edit-actions">
+              <button class="info-btn-ghost" (click)="editingName.set(false)">Cancel</button>
+              <button class="info-btn" (click)="saveName()" [disabled]="savingName()">
+                {{ savingName() ? 'Saving…' : 'Save' }}
+              </button>
+            </div>
+          } @else {
+            <p class="info-value" [class.info-muted]="!hasCustomName()">
+              {{ hasCustomName() ? channel().name : 'Named after its members' }}
+            </p>
+          }
+        </div>
+      }
+
       <!-- Topic -->
       @if (!isDm) {
         <div class="info-card">

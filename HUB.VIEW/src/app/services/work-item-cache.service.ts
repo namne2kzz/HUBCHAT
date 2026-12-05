@@ -15,7 +15,7 @@ export class WorkItemCacheService {
 
   /**
    * Resolves a work item by key, from cache when already seen.
-   * @param key Work item key (e.g. "NFLOW-142").
+   * @param key Work item key (e.g. "EPOCHSPACE-142").
    * @returns Observable of the context, or null when it cannot be resolved.
    */
   get(key: string): Observable<WorkItemContext | null> {

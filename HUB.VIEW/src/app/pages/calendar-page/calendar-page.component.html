@@ -216,6 +216,17 @@
     @if (e.notes) { <p class="preview-notes">{{ e.notes }}</p> }
 
     <div class="preview-actions">
+      <!-- An event with a channel is a meeting, so joining the call is the primary action —
+           until the meeting is long over, when the room would be empty. "Open chat" stays
+           either way: the conversation outlives the call. -->
+      @if (canJoin(e)) {
+        <button type="button" class="btn-primary preview-join" (click)="joinMeeting(e)">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M16 8a2 2 0 00-2-2H4a2 2 0 00-2 2v8a2 2 0 002 2h10a2 2 0 002-2v-2l4 3V7l-4 3z"/>
+          </svg>
+          Join
+        </button>
+      }
       @if (e.channelId) {
         <button type="button" class="btn-ghost" (click)="openChat(e)">Open chat</button>
       }
@@ -233,6 +244,7 @@
     [workspaceId]="workspaceId()"
     [event]="editing()"
     [defaultDate]="newEventDate()"
+    [candidates]="candidates()"
     (saved)="onSaved()"
     (deleted)="onDeleted()"
     (closed)="closeDialog()" />

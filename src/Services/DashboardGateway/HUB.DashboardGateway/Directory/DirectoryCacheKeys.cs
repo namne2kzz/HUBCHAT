@@ -34,7 +34,7 @@ public static class DirectoryCacheKeys
     /// <returns>Fully qualified cache key.</returns>
     public static string WorkItem(Guid workItemId) => $"{AppPrefix}:dir:workitem:{workItemId}";
 
-    /// <summary>Key holding one work item's context looked up by its human key (e.g. "NFLOW-142").</summary>
+    /// <summary>Key holding one work item's context looked up by its human key (e.g. "EPOCHSPACE-142").</summary>
     /// <param name="key">The work item key.</param>
     /// <returns>Fully qualified cache key.</returns>
     public static string WorkItemByKey(string key) => $"{AppPrefix}:dir:workitem:key:{key}";

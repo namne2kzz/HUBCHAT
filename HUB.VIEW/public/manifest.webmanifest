@@ -1,7 +1,7 @@
 {
-  "name": "NHub",
-  "short_name": "NHub",
-  "description": "Team chat, channels and calendar for Nexus.",
+  "name": "HubChat",
+  "short_name": "HubChat",
+  "description": "Team chat, channels and calendar for Epoch.",
   "display": "standalone",
   "scope": "./",
   "start_url": "./",

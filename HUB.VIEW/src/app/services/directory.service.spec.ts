@@ -134,27 +134,27 @@ describe('DirectoryService', () => {
   describe('getWorkItemByKey', () => {
     const ctx = (key: string): WorkItemContext => ({
       id: 'wi1', key, title: `Item ${key}`, state: 'Active',
-      repositoryId: 'r1', repositoryCode: 'NFLOW',
+      repositoryId: 'r1', repositoryCode: 'EPOCHSPACE',
     });
 
     it('encodes the key into the by-key route', () => {
       let result: WorkItemContext | null | undefined;
-      service.getWorkItemByKey('NFLOW-142').subscribe(r => (result = r));
+      service.getWorkItemByKey('EPOCHSPACE-142').subscribe(r => (result = r));
 
-      const req = http.expectOne(`${DIR}/work-items/by-key/NFLOW-142`);
+      const req = http.expectOne(`${DIR}/work-items/by-key/EPOCHSPACE-142`);
       expect(req.request.method).toBe('GET');
-      req.flush(ctx('NFLOW-142'));
+      req.flush(ctx('EPOCHSPACE-142'));
 
-      expect(result?.key).toBe('NFLOW-142');
+      expect(result?.key).toBe('EPOCHSPACE-142');
     });
 
     it('opts out of the global error toast', () => {
-      service.getWorkItemByKey('NFLOW-142').subscribe();
+      service.getWorkItemByKey('EPOCHSPACE-142').subscribe();
 
-      const req = http.expectOne(`${DIR}/work-items/by-key/NFLOW-142`);
+      const req = http.expectOne(`${DIR}/work-items/by-key/EPOCHSPACE-142`);
       // A failed unfurl must stay silent — a pasted bad key is not an error worth a red toast.
       expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
-      req.flush(ctx('NFLOW-142'));
+      req.flush(ctx('EPOCHSPACE-142'));
     });
 
     it('resolves null on 404 instead of erroring', () => {

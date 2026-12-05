@@ -4,6 +4,7 @@ import { NotificationDto, NotificationType } from '../../models/notification.mod
 import { ChannelService } from '../../services/channel.service';
 import { NotificationService } from '../../services/notification.service';
 import { DisplayTimezoneService } from '../../services/display-timezone.service';
+import { isGeneratedGroupName } from '../../utils/group-name.util';
 
 /**
  * What the chat area shows when no channel is open (screen spec page 1).
@@ -102,8 +103,11 @@ export class WelcomePanelComponent {
    * @returns The label to show.
    */
   protected channelLabel(ch: ChannelDto): string {
-    const isDm = ch.type === ChannelType.Dm || ch.type === ChannelType.GroupDm;
-    return isDm ? ch.name.replace(/^dm-/, '') : `#${ch.name}`;
+    // An unnamed group would otherwise print its "gdm-{hash}" placeholder here.
+    if (ch.type === ChannelType.GroupDm) {
+      return isGeneratedGroupName(ch.name) ? 'Group message' : ch.name;
+    }
+    return ch.type === ChannelType.Dm ? ch.name.replace(/^dm-/, '') : `#${ch.name}`;
   }
 
   /** Opens the channel a mention points at. @param n The mention notification. */

@@ -25,8 +25,8 @@
   margin-bottom: 0.4rem;
   border-radius: 50%;
   font-size: 1.7rem; font-weight: 700;
-  /* The avatar palette sets both, as it does everywhere else these classes are used. */
-  background: var(--avatar-bg); color: var(--avatar-fg);
+  /* Colour and contents belong to <app-user-avatar>: it paints either the uploaded picture or
+     the caller's own avatarClass, and a background here would show as a ring behind the image. */
 
   /* A still avatar reads as a notification; a pulsing one reads as ringing. */
   animation: ic-pulse 1.5s ease-in-out infinite;
@@ -40,20 +40,34 @@
   margin-top: 1.1rem;
 }
 
+/* Green accept / red decline — the pair every call app uses, so the meaning is read before
+   the label is. What changed is the weight: solid fills were the only saturated blocks in the
+   product and sat oddly against surfaces built from tints. These use the same
+   soft-fill + coloured-text + border recipe as every other state in the app. */
 .ic-round {
   display: grid; place-items: center;
   width: 54px; height: 54px;
-  border: 0; border-radius: 50%;
-  color: #fff;
+  border: 1px solid transparent; border-radius: 50%;
   cursor: pointer;
+  transition: background 0.12s, border-color 0.12s;
 
-  &:hover { filter: brightness(1.1); }
+  /* No --success-border token exists, so the border comes from --success itself at the same
+     weight --danger-border carries. */
+  &--accept {
+    color: var(--success);
+    background: var(--success-soft);
+    border-color: color-mix(in srgb, var(--success) 32%, transparent);
+  }
 
-  /* Green accept / red decline: the one place in the app where colour is not themed, because
-     every phone and every call app on earth uses this pair. Overriding it with the accent
-     would make Decline look like the safe choice. */
-  &--accept  { background: var(--success); }
-  &--decline { background: var(--danger); }
+  &--decline {
+    color: var(--danger-text);
+    background: var(--danger-soft);
+    border-color: var(--danger-border);
+  }
+
+  /* Answering is the action the dialog is asking for, so it is the one that darkens on hover. */
+  &--accept:hover  { background: var(--success); color: #fff; border-color: var(--success); }
+  &--decline:hover { background: var(--danger); color: #fff; border-color: var(--danger); }
 }
 
 @keyframes ic-pulse {
