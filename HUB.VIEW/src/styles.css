@@ -10,7 +10,7 @@
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
 body {
-  font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-family: var(--font-body);
   background: var(--bg-app);
   color: var(--text-primary);
   -webkit-font-smoothing: antialiased;
@@ -202,11 +202,11 @@ body {
    It is declared AFTER this rule on purpose: both have the same specificity, so source order
    decides, and this rule used to win and leave the bottom tab bar stacked vertically. */
 .rail-bottom { display: flex; flex-direction: column; align-items: center; padding-bottom: 4px; }
-.rail-ws-icon {
-  width: 36px; height: 36px; border-radius: 10px; margin-bottom: 4px; flex-shrink: 0;
+/* The workspace initial used to sit in an accent-filled tile here. It is now the Epoch
+   Team mark: one brand across workspaces, and it reads on the rail in either theme. */
+.rail-ws-logo {
+  width: 36px; height: 36px; margin-bottom: 4px; flex-shrink: 0;
   display: flex; align-items: center; justify-content: center;
-  font-weight: 800; font-size: 15px; color: var(--accent-contrast);
-  background: var(--accent-gradient);
 }
 /* 54px tinh tu dinh rail = dung hang voi duong ke duoi .sub-head va .topbar.
    Truoc do ba duong nam o 59 / 52 / 54 va nhin ro la lech. */
@@ -1419,7 +1419,7 @@ body {
   .rail-user-wrap .presence-dot-sm { top: 22px; right: 50%; margin-right: -14px; }
   /* The workspace initial and the divider are desktop-only furniture: the bar has no room,
      and the sidebar header above it already names the workspace. */
-  .rail-ws-icon, .rail-divider { display: none; }
+  .rail-ws-logo, .rail-divider { display: none; }
   .rail-btn { width: var(--touch); height: var(--touch); }
 
 }

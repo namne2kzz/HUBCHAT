@@ -40,6 +40,7 @@ import { GroupDmDialogComponent } from '../components/group-dm-dialog/group-dm-d
 import { ToastHostComponent } from '../components/toast-host/toast-host.component';
 import { ImageViewerComponent } from '../components/image-viewer/image-viewer.component';
 import { ConnectionBannerComponent } from '../components/connection-banner/connection-banner.component';
+import { BrandLogoComponent } from '../components/brand-logo/brand-logo.component';
 import { IncomingCallDialogComponent } from '../components/incoming-call-dialog/incoming-call-dialog.component';
 import { RingtoneService } from '../core/services/ringtone.service';
 import { CallService } from '../services/call.service';
@@ -51,7 +52,7 @@ export type SideTab = 'channels' | 'notifications' | 'calendar';
 @Component({
   selector: 'app-shell-layout',
   standalone: true,
-  imports: [DatePipe, RouterOutlet, CreateChannelDialogComponent, ConfirmDialogComponent, SettingsDialogComponent, AvatarMenuComponent, GroupDmDialogComponent, ToastHostComponent,
+  imports: [BrandLogoComponent, DatePipe, RouterOutlet, CreateChannelDialogComponent, ConfirmDialogComponent, SettingsDialogComponent, AvatarMenuComponent, GroupDmDialogComponent, ToastHostComponent,
     ImageViewerComponent, ConnectionBannerComponent, CalendarSidePanelComponent, NgClass, IncomingCallDialogComponent, UserAvatarComponent, MeetingToastComponent],
   templateUrl: './shell-layout.component.html',
   styleUrl: './shell-layout.component.scss',

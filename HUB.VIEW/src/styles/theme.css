@@ -35,6 +35,10 @@
   --gray-850:  #302F2D;
   --gray-900:  #262624;
   --ink:       #171716;
+
+  /* Epoch brand type: Space Grotesk for display, Inter for everything else. */
+  --font-display: 'Space Grotesk', 'Inter', system-ui, sans-serif;
+  --font-body:    'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --gray-1000: #0B0B0A;
 
   /* Orange - mau hanh dong duy nhat */
@@ -186,7 +190,9 @@
 :root[data-theme="dark"] {
   color-scheme: dark;
 
-  --bg-app:       var(--ink);
+  /* The Epoch logo system's dark surface, not --ink: the brand's dark is a cool
+     near-black, while --ink is a warm grey kept for text and contrast maths. */
+  --bg-app:       #0E1116;
   /* gray-850, not gray-900: a raised surface has to read as raised. When both were
      gray-900 the selected segment of a segmented control was invisible against its track. */
   --bg-surface:   var(--gray-850);
@@ -368,6 +374,65 @@
    ---------------------------------------------------------------------------- */
 
 /* ── Blue ─────────────────────────────────────────────────────────────────── */
+/* ── Orange ───────────────────────────────────────────────────────────────── */
+/* The previous brand hue. It used to live in the bare `:root` block (still there, as the
+   fallback before the theme service sets an attribute); this makes it selectable by name. */
+:root[data-accent="orange"], :root[data-theme="light"][data-accent="orange"] {
+  --accent:          var(--orange-500);
+  --accent-hover:    var(--orange-600);
+  --accent-soft:     var(--orange-100);
+  --accent-subtle:   var(--orange-50);
+  --accent-text:     var(--orange-700);
+  --accent-contrast: var(--ink);
+  --accent-gradient: linear-gradient(135deg, var(--orange-400) 0%, var(--orange-600) 100%);
+  --bubble-me-bg:    var(--accent-subtle);
+  --bubble-me-text:  var(--text-primary);
+  --bubble-me-border: var(--accent-soft);
+  --badge:           var(--orange-500);
+}
+:root[data-theme="dark"][data-accent="orange"] {
+  --accent:          var(--orange-400);
+  --accent-hover:    var(--orange-300);
+  --accent-soft:     #3A2116;
+  --accent-subtle:   #3A2116;
+  --accent-text:     var(--orange-300);
+  --accent-contrast: var(--ink);
+  --accent-gradient: linear-gradient(135deg, var(--orange-300) 0%, var(--orange-500) 100%);
+  --bubble-me-bg:    var(--accent-subtle);
+  --bubble-me-text:  var(--text-primary);
+  --bubble-me-border: var(--accent-soft);
+  --badge:           var(--orange-400);
+}
+
+/* ── Epoch Team ───────────────────────────────────────────────────────────── */
+/* The brand default, from the Epoch logo system: #0E9F8E light, #2CC4B0 dark. */
+:root[data-accent="epoch"], :root[data-theme="light"][data-accent="epoch"] {
+  --accent:          #0E9F8E;   /* ink on it: 5.74:1 (white only 3.30) */
+  --accent-hover:    #0B8274;
+  --accent-soft:     #CDE9E5;
+  --accent-subtle:   #ECF7F6;
+  --accent-text:     #0A776A;   /* on --accent-subtle: 4.97:1 · on white: 5.44:1 */
+  --accent-contrast: var(--ink);
+  --accent-gradient: linear-gradient(135deg, #2CC4B0 0%, #0E9F8E 100%);
+  --bubble-me-bg:    var(--accent-subtle);
+  --bubble-me-text:  var(--text-primary);
+  --bubble-me-border: var(--accent-soft);
+  --badge:           #0E9F8E;
+}
+:root[data-theme="dark"][data-accent="epoch"] {
+  --accent:          #2CC4B0;
+  --accent-hover:    #56D0C0;
+  --accent-soft:     #133132;
+  --accent-subtle:   #133132;
+  --accent-text:     #61D3C4;   /* on --accent-soft: 7.68:1 */
+  --accent-contrast: #0E1116;   /* ink 8.67:1; white would be only 2.18:1 */
+  --accent-gradient: linear-gradient(135deg, #61D3C4 0%, #2CC4B0 100%);
+  --bubble-me-bg:    var(--accent-subtle);
+  --bubble-me-text:  var(--text-primary);
+  --bubble-me-border: var(--accent-soft);
+  --badge:           #2CC4B0;
+}
+
 :root[data-accent="blue"], :root[data-theme="light"][data-accent="blue"] {
   --accent:          #3B82F6;   /* ink on it: 4.88:1 (white only 3.68) */
   --accent-hover:    #2563EB;
@@ -539,6 +604,7 @@
 
 /* The rail is always dark (see section 4), so an accent there needs the dark-mode
    value whatever the page theme is — otherwise the active tab goes invisible. */
+:root[data-accent="epoch"] .rail, :root[data-accent="epoch"] .surface-inverse  { --accent: #2CC4B0; --accent-text: #61D3C4; --accent-soft: #133132; --accent-subtle: #133132; --accent-contrast: #0E1116; --accent-gradient: linear-gradient(135deg, #61D3C4 0%, #2CC4B0 100%); }
 :root[data-accent="blue"] .rail, :root[data-accent="blue"] .surface-inverse   { --accent: #3B82F6; --accent-text: #60A5FA; --accent-soft: #16243C; --accent-subtle: #16243C; --accent-contrast: #171716; --accent-gradient: linear-gradient(135deg, #60A5FA 0%, #3B82F6 100%); }
 :root[data-accent="violet"] .rail, :root[data-accent="violet"] .surface-inverse { --accent: #A78BFA; --accent-text: #C4B5FD; --accent-soft: #241741; --accent-subtle: #241741; --accent-contrast: #171716; --accent-gradient: linear-gradient(135deg, #C4B5FD 0%, #A78BFA 100%); }
 :root[data-accent="green"] .rail, :root[data-accent="green"] .surface-inverse  { --accent: #4ADE80; --accent-text: #86EFAC; --accent-soft: #12301D; --accent-subtle: #12301D; --accent-contrast: #171716; --accent-gradient: linear-gradient(135deg, #86EFAC 0%, #4ADE80 100%); }

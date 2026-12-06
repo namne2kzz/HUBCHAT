@@ -9,7 +9,7 @@
   <nav class="rail" aria-label="Main navigation">
 
     <div class="rail-top">
-      <div class="rail-ws-icon" [title]="workspaceName() + ' · HubChat'">{{ workspaceName().charAt(0) }}</div>
+      <app-brand-logo class="rail-ws-logo" [size]="30" [title]="workspaceName() + ' · Epoch Team'" />
       <div class="rail-divider"></div>
 
       <!-- Channels -->
@@ -90,7 +90,7 @@
       @case ('channels') {
 
         <!-- Workspace header -->
-        <!-- No logo here: the rail to the left already shows the same workspace initial,
+        <!-- No logo here: the rail to the left already carries the Epoch Team mark,
              right next to this header. -->
         <div class="sub-head">
           <div class="sub-ws-info">

@@ -1,0 +1,15 @@
+:host {
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+.eh-logo { display: block; }
+
+/* The ring is the master brand and follows the theme: ink on light, white on dark. */
+.eh-logo__ring { stroke: var(--text-primary); }
+.eh-logo--on-dark .eh-logo__ring { stroke: #FFFFFF; }
+
+/* The hand carries the product colour and stays fixed — it is what tells Team apart from
+   the other Epoch products, so it must not move with the accent the user picked. */
+.eh-logo__hand { fill: #0E9F8E; }
+.eh-logo--on-dark .eh-logo__hand { fill: #2CC4B0; }

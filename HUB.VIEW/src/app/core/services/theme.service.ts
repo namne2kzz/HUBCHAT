@@ -11,11 +11,12 @@ export type ThemeChoice = Theme | 'system';
  * The accent hue, chosen independently of light/dark. Each is a palette in
  * `styles/theme.css` under `html[data-accent]`; the surfaces still come from the theme.
  */
-export type Accent = 'orange' | 'blue' | 'violet' | 'green' | 'rose' | 'teal' | 'slate';
+export type Accent = 'epoch' | 'orange' | 'blue' | 'violet' | 'green' | 'rose' | 'teal' | 'slate';
 
 /** Accent options, in the order the Appearance pane lists them. */
 export const ACCENTS: readonly { value: Accent; label: string; swatch: string }[] = [
   // The swatch is the light-mode solid, so the chip looks the same in either theme.
+  { value: 'epoch',  label: 'Epoch',  swatch: '#0E9F8E' },
   { value: 'orange', label: 'Orange', swatch: '#FF6A1A' },
   { value: 'blue',   label: 'Blue',   swatch: '#3B82F6' },
   { value: 'violet', label: 'Violet', swatch: '#9168F7' },
@@ -26,8 +27,9 @@ export const ACCENTS: readonly { value: Accent; label: string; swatch: string }[
   { value: 'slate',  label: 'Slate',  swatch: '#64748B' },
 ];
 
-/** HubChat's own brand hue — no `data-accent` attribute is set for it. */
-const DEFAULT_ACCENT: Accent = 'orange';
+/** The Epoch Team brand hue. It has its own `[data-accent="epoch"]` palette, so unlike
+ *  the previous default it is applied by attribute like every other accent. */
+const DEFAULT_ACCENT: Accent = 'epoch';
 
 /**
  * Manages the app theme.
@@ -114,13 +116,12 @@ export class ThemeService {
   }
 
   /**
-   * Puts the accent on <html>. The default carries no attribute at all, so the brand
-   * palette in theme.css stays in charge and no override has to re-declare it.
+   * Puts the accent on <html>. Every accent now carries an attribute, including the
+   * default: the bare `:root` palette in theme.css is orange's, which is no longer
+   * the default, so removing the attribute would silently show the wrong hue.
    */
   private applyAccent(accent: Accent): void {
-    const root = document.documentElement;
-    if (accent === DEFAULT_ACCENT) root.removeAttribute('data-accent');
-    else root.setAttribute('data-accent', accent);
+    document.documentElement.setAttribute('data-accent', accent);
   }
 
   private applyTheme(theme: Theme): void {
