@@ -15,7 +15,11 @@ builder.Services.AddChatApplication();
 builder.Services.AddChatInfrastructure(builder.Configuration);
 
 builder.Services.AddControllers();
-builder.Services.AddHealthChecks();
+// /health/ready must fail when Postgres is unreachable; an empty AddHealthChecks()
+// would report healthy with a dead database. RabbitMQ is deliberately NOT checked:
+// the transactional outbox buffers events, so a broker outage is not a readiness failure.
+builder.Services.AddHealthChecks()
+    .AddDbContextCheck<ChatDbContext>("database", tags: ["ready"]);
 
 var app = builder.Build();
 

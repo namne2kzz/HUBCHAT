@@ -14,6 +14,7 @@
     <ProjectReference Include="..\HUB.Chat.Infrastructure\HUB.Chat.Infrastructure.csproj" />
     <ProjectReference Include="..\..\..\BuildingBlocks\HUB.Shared.Auth\HUB.Shared.Auth.csproj" />
     <ProjectReference Include="..\..\..\BuildingBlocks\HUB.Shared.Observability\HUB.Shared.Observability.csproj" />
+      <PackageReference Include="Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore" />
       <PackageReference Include="Microsoft.EntityFrameworkCore.Design">
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>

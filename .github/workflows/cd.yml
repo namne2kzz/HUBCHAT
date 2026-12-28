@@ -108,7 +108,7 @@ jobs:
       # plus a sibling .env holding `HUB_TAG=<tag>`. Deploy and rollback rewrite
       # that single line.
       #
-      # Note: HUB shares DASHBOARD's Redis and RabbitMQ over the hub-net network,
+      # Note: HUB shares DASHBOARD's Redis and RabbitMQ over the epoch-net network,
       # so deploying HUB must not take the DASHBOARD stack down.
       #
       # EF migrations: chat/media/notification each call Database.MigrateAsync() at

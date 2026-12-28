@@ -146,9 +146,9 @@ services:
     depends_on:
       postgres: { condition: service_healthy }
     # Expose ra host để DASHBOARD chạy native (dotnet run) có thể reach http://localhost:55924.
-    # Docker-to-Docker vẫn dùng http://chat:8080 qua hub-net.
+    # Docker-to-Docker vẫn dùng http://chat:8080 qua epoch-net.
     ports: ["55924:8080"]
-    networks: [default, hub-net]
+    networks: [default, epoch-net]
 
   realtime:
     container_name: hub-realtime
@@ -330,9 +330,9 @@ volumes:
   hub_minio:
 
 # Shared network giữa HUB và DASHBOARD Docker.
-# Network được tạo thủ công một lần: docker network create hub-net
+# epoch-net do stack DASHBOARD tạo — chạy DASHBOARD trước.
 # Cả HUB và DASHBOARD đều khai báo external: true — không ai "own" nó.
 networks:
-  hub-net:
+  epoch-net:
     external: true
-    name: hub-net
+    name: epoch-net

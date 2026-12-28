@@ -34,7 +34,10 @@ public static class ObservabilityExtensions
     /// <returns>The same application for chaining.</returns>
     public static WebApplication MapHubHealthChecks(this WebApplication app)
     {
-        app.MapHealthChecks("/health");
+        // Liveness: skip every registered check, like DASHBOARD's /health. Without the predicate
+        // a dead database would fail liveness too, and Docker/orchestrators would restart a
+        // perfectly healthy process that is merely waiting for its datastore to come back.
+        app.MapHealthChecks("/health", new HealthCheckOptions { Predicate = _ => false });
         app.MapHealthChecks("/health/ready", new HealthCheckOptions
         {
             Predicate = registration => registration.Tags.Contains("ready"),

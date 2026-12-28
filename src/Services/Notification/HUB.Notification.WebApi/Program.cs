@@ -13,7 +13,11 @@ builder.Services.AddHubJwtAuth(builder.Configuration);
 builder.Services.AddNotificationApplication();
 builder.Services.AddNotificationInfrastructure(builder.Configuration);
 builder.Services.AddControllers();
-builder.Services.AddHealthChecks();
+// /health/ready must fail when Postgres is unreachable; an empty AddHealthChecks()
+// would report healthy with a dead database. RabbitMQ is deliberately NOT checked:
+// the transactional outbox buffers events, so a broker outage is not a readiness failure.
+builder.Services.AddHealthChecks()
+    .AddDbContextCheck<NotificationDbContext>("database", tags: ["ready"]);
 
 var app = builder.Build();
 

@@ -4,17 +4,17 @@
 #   - Pulls images from GHCR via `image:` instead of `build:` — the server needs no source
 #   - ONE ${HUB_TAG} drives all seven services, so rollbacks stay version-consistent
 #   - No pgadmin (developer tooling)
-#   - Redis and RabbitMQ point at the DASHBOARD stack over the hub-net network
+#   - Redis and RabbitMQ point at the DASHBOARD stack over the epoch-net network
 #
 # First-time setup on the server:
 #   mkdir -p /opt/hub && cd /opt/hub
 #   # copy this file + .env.prod.example + deploy/otel-collector.yaml
 #   cp .env.prod.example .env && nano .env      # fill in real secrets
-#   docker network create hub-net               # run this BEFORE DASHBOARD
+#   # epoch-net is created by the DASHBOARD stack — bring DASHBOARD up first
 #   echo <GITHUB_PAT> | docker login ghcr.io -u <user> --password-stdin
 #   docker compose -f docker-compose.prod.yml --env-file .env up -d
 #
-# DEPLOY ORDER: HUB creates hub-net, DASHBOARD joins it. Deploying DASHBOARD before
+# DEPLOY ORDER: HUB creates epoch-net, DASHBOARD joins it. Deploying DASHBOARD before
 # the network exists will fail.
 #
 # NOTE: CD runs `docker compose --env-file .env` without -f, so on the server rename
@@ -33,6 +33,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?required}
       POSTGRES_DB:       ${POSTGRES_DB:-hub_directory}
     volumes: ["hub_pg:/var/lib/postgresql/data"]
+    mem_limit: ${MEM_POSTGRES:-1g}
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER}"]
       interval: 10s
@@ -45,6 +46,7 @@ services:
     container_name: hub-minio
     image: minio/minio:latest
     command: server /data --console-address ":9001"
+    mem_limit: ${MEM_MINIO:-512m}
     environment:
       MINIO_ROOT_USER:     ${MINIO_ROOT_USER:?required}
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?required}
@@ -62,6 +64,10 @@ services:
   jaeger:
     container_name: hub-jaeger
     image: jaegertracing/all-in-one:latest
+    # In-memory trace store: unbounded by default. Drop this whole service on a RAM-tight host.
+    environment:
+      MEMORY_MAX_TRACES: "${JAEGER_MAX_TRACES:-20000}"
+    mem_limit: ${MEM_JAEGER:-512m}
     restart: unless-stopped
     # UI port 16686 is NOT exposed to the internet — reach it through an SSH tunnel.
 
@@ -72,6 +78,7 @@ services:
     volumes:
       - ./deploy/otel-collector.yaml:/etc/otel-collector.yaml:ro
     depends_on: [jaeger]
+    mem_limit: ${MEM_OTEL:-256m}
     restart: unless-stopped
 
   # ── HUB services ────────────────────────────────────────────────────────────
@@ -93,8 +100,15 @@ services:
       RabbitMq__Password: ${RABBITMQ_PASSWORD:?required}
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://otel-collector:4317}
     expose: ["8080"]
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/health/ready"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    mem_limit: ${MEM_SVC:-512m}
     restart: unless-stopped
-    networks: [default, hub-net]   # needs hub-net to reach DASHBOARD's redis/rabbitmq
+    networks: [default, epoch-net]   # needs epoch-net to reach DASHBOARD's redis/rabbitmq
 
   chat:
     container_name: hub-chat
@@ -122,8 +136,9 @@ services:
       retries: 5
       start_period: 40s   # EF migrations run during startup
     expose: ["8080"]
+    mem_limit: ${MEM_SVC:-512m}
     restart: unless-stopped
-    networks: [default, hub-net]   # DASHBOARD reaches http://chat:8080 over this network
+    networks: [default, epoch-net]   # DASHBOARD reaches http://chat:8080 over this network
 
   realtime:
     container_name: hub-realtime
@@ -146,8 +161,9 @@ services:
       retries: 5
       start_period: 20s
     expose: ["8080"]
+    mem_limit: ${MEM_SVC:-512m}
     restart: unless-stopped
-    networks: [default, hub-net]   # uses DASHBOARD's Redis as the SignalR backplane
+    networks: [default, epoch-net]   # uses DASHBOARD's Redis as the SignalR backplane
 
   notification:
     container_name: hub-notification
@@ -171,8 +187,9 @@ services:
       retries: 5
       start_period: 40s
     expose: ["8080"]
+    mem_limit: ${MEM_SVC:-512m}
     restart: unless-stopped
-    networks: [default, hub-net]
+    networks: [default, epoch-net]
 
   media:
     container_name: hub-media
@@ -203,8 +220,9 @@ services:
       retries: 5
       start_period: 40s
     expose: ["8080"]
+    mem_limit: ${MEM_MEDIA:-768m}
     restart: unless-stopped
-    networks: [default, hub-net]
+    networks: [default, epoch-net]
 
   calendar:
     container_name: hub-calendar
@@ -228,8 +246,9 @@ services:
       retries: 5
       start_period: 40s
     expose: ["8080"]
+    mem_limit: ${MEM_SVC:-512m}
     restart: unless-stopped
-    networks: [default, hub-net]
+    networks: [default, epoch-net]
 
   gateway:
     container_name: hub-gateway
@@ -242,13 +261,22 @@ services:
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://otel-collector:4317}
     # HUB's only public entry point. CD probes /health here after a deploy.
     ports: ["${GATEWAY_PORT:-8080}:8080"]
-    depends_on: [dashboard-gateway, chat, realtime, notification, media, calendar]
+    # Wait for readiness, not just for the containers to exist: each dependency's
+    # /health/ready verifies its own datastore before the gateway accepts traffic.
+    depends_on:
+      dashboard-gateway: { condition: service_healthy }
+      chat:              { condition: service_healthy }
+      realtime:          { condition: service_healthy }
+      notification:      { condition: service_healthy }
+      media:             { condition: service_healthy }
+      calendar:          { condition: service_healthy }
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost:8080/health/ready"]
       interval: 15s
       timeout: 5s
       retries: 5
       start_period: 30s
+    mem_limit: ${MEM_SVC:-512m}
     restart: unless-stopped
 
   hub-view:
@@ -256,15 +284,16 @@ services:
     image: ghcr.io/${GHCR_OWNER}/hub-view:${HUB_TAG:-latest}
     ports: ["${VIEW_PORT:-4202}:80"]
     depends_on: [gateway]
+    mem_limit: ${MEM_VIEW:-128m}
     restart: unless-stopped
 
 volumes:
   hub_pg:
   hub_minio:
 
-# hub-net: the network shared between HUB and DASHBOARD.
-# Create it once by hand: docker network create hub-net
+# epoch-net: created by the DASHBOARD stack, which owns the shared redis/rabbitmq this stack uses.
+# Bring DASHBOARD up first; `up -d` here fails fast if the network is absent.
 networks:
-  hub-net:
+  epoch-net:
     external: true
-    name: hub-net
+    name: epoch-net
