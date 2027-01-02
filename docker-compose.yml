@@ -49,8 +49,14 @@ services:
 
   minio:
     container_name: hub-minio
-    image: minio/minio:latest
-    command: server /data --console-address ":9001"
+    # MinIO pulled its community images from Docker Hub (2026-09-11) and locked the
+    # quay.io/minio/minio repo, so minio/minio:latest no longer resolves. AIStor Free
+    # is the remaining first-party path: same S3 API, free for single-node.
+    image: quay.io/minio/aistor/minio:RELEASE.2026-09-19T17-05-25Z
+    # AIStor denies every S3 operation without a licence ("running in offline mode").
+    # The free single-node licence is a file, not an env var; --license loads it at
+    # startup so no `mc license update` step is needed after a container is recreated.
+    command: server /data --console-address ":9001" --license /etc/minio/minio.license
     environment:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER}
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
